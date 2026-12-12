@@ -1,11 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Client, EmbedBuilder, GuildMember } from 'discord.js';
+import {
+  AttachmentBuilder,
+  Client,
+  EmbedBuilder,
+  GuildMember,
+} from 'discord.js';
 
 import { GuildSettings } from '#config/guilds';
 import { GuildSettingsService } from '#core/guilds/settings/guild-settings.service';
-import { getErrorMessage } from '#lib/utils';
+import { getErrorMessage, isImageAttachment } from '#lib/utils';
 
 import {
+  MahoragaEvidenceAttachment,
   MahoragaMessageCleanupSummary,
   MahoragaSoftbanResult,
 } from './mahoraga.types';
@@ -13,6 +19,10 @@ import { MahoragaCaseService } from './mahoraga-case.service';
 
 const DELETE_MESSAGE_SECONDS = 60 * 60;
 const TEMPORARY_BAN_DURATION_MS = 5_000;
+const MAX_LOG_IMAGES = 5;
+const MAX_LOG_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_LOG_IMAGES_TOTAL_BYTES = 20 * 1024 * 1024;
+const EVIDENCE_DOWNLOAD_TIMEOUT_MS = 5_000;
 
 @Injectable()
 export class MahoragaDiscordService {
@@ -159,6 +169,70 @@ export class MahoragaDiscordService {
     }
   }
 
+  /**
+   * Downloads image attachments of the triggering message so they survive the
+   * ban (CDN links expire) and can be attached to the log message. Everything
+   * that cannot be re-uploaded is returned so the embed can link it instead.
+   */
+  async collectEvidenceFiles(
+    attachments?: MahoragaEvidenceAttachment[],
+  ): Promise<{
+    files: AttachmentBuilder[];
+    skipped: MahoragaEvidenceAttachment[];
+  }> {
+    const files: AttachmentBuilder[] = [];
+    const skipped: MahoragaEvidenceAttachment[] = [];
+    if (!attachments?.length) return { files, skipped };
+
+    let totalBytes = 0;
+    for (const attachment of attachments) {
+      if (!isImageAttachment(attachment)) {
+        skipped.push(attachment);
+        continue;
+      }
+      if (
+        files.length >= MAX_LOG_IMAGES ||
+        (attachment.size ?? 0) > MAX_LOG_IMAGE_BYTES
+      ) {
+        skipped.push(attachment);
+        continue;
+      }
+
+      try {
+        const response = await fetch(attachment.url, {
+          signal: AbortSignal.timeout(EVIDENCE_DOWNLOAD_TIMEOUT_MS),
+        });
+        if (!response.ok) {
+          skipped.push(attachment);
+          continue;
+        }
+
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (
+          buffer.byteLength > MAX_LOG_IMAGE_BYTES ||
+          totalBytes + buffer.byteLength > MAX_LOG_IMAGES_TOTAL_BYTES
+        ) {
+          skipped.push(attachment);
+          continue;
+        }
+
+        totalBytes += buffer.byteLength;
+        files.push(
+          new AttachmentBuilder(buffer, {
+            name: attachment.name || `evidence-${files.length + 1}.png`,
+          }),
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Could not download Mahoraga evidence attachment ${attachment.url}: ${getErrorMessage(error)}`,
+        );
+        skipped.push(attachment);
+      }
+    }
+
+    return { files, skipped };
+  }
+
   async handleMemberJoin(member: GuildMember): Promise<void> {
     if (member.user.bot) return;
     const mahoragaCase = await this.caseService.getActiveCaseByUserId(
@@ -180,7 +254,11 @@ export class MahoragaDiscordService {
     );
   }
 
-  async logEvent(guildId: string, embed: EmbedBuilder): Promise<void> {
+  async logEvent(
+    guildId: string,
+    embed: EmbedBuilder,
+    files: AttachmentBuilder[] = [],
+  ): Promise<void> {
     const logChannelId = await this.guildSettings.getSetting<string>(
       guildId,
       GuildSettings.MahoragaLogChannelId,
@@ -195,7 +273,18 @@ export class MahoragaDiscordService {
         .catch(() => null);
       if (!channel?.isSendable()) return;
 
-      await channel.send({ embeds: [embed] });
+      try {
+        await channel.send({
+          embeds: [embed],
+          files: files.length > 0 ? files : undefined,
+        });
+      } catch (error) {
+        if (files.length === 0) throw error;
+        this.logger.warn(
+          `Could not send Mahoraga log with attachments to guild ${guildId}, retrying without files: ${getErrorMessage(error)}`,
+        );
+        await channel.send({ embeds: [embed] });
+      }
     } catch (error) {
       this.logger.warn(
         `Could not send Mahoraga log to guild ${guildId}: ${getErrorMessage(error)}`,

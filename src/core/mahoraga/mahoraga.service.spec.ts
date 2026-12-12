@@ -88,6 +88,7 @@ describe('MahoragaService', () => {
   let fetchedMessageDelete: ReturnType<typeof mock>;
   let emClear: ReturnType<typeof mock>;
   let emFlush: ReturnType<typeof mock>;
+  let emExecute: ReturnType<typeof mock>;
   let redisStorage: Map<string, number>;
   let redisSetStorage: Map<string, Set<string>>;
   let processedMessages: Set<string>;
@@ -104,6 +105,7 @@ describe('MahoragaService', () => {
     fetchedMessageDelete = mock(async () => undefined);
     emClear = mock(() => undefined);
     emFlush = mock(async () => undefined);
+    emExecute = mock(async () => [{ total: '7' }]);
 
     settings = {
       [GuildSettings.MahoragaEnabled]: true,
@@ -124,6 +126,7 @@ describe('MahoragaService', () => {
         return em;
       }),
       flush: emFlush,
+      execute: emExecute,
       clear: emClear,
     } as unknown as EntityManager;
     const redis = {
@@ -785,5 +788,87 @@ describe('MahoragaService', () => {
     expect(fetchedMessageDelete).toHaveBeenCalledTimes(1);
     expect(banCreate).toHaveBeenCalledTimes(1);
     expect(banRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits the honeypot counter embed with the fresh spammer count', async () => {
+    settings[GuildSettings.MahoragaHoneypotMessageId] = '999999999999999999';
+    const embedEdit = mock(async (_payload: unknown) => undefined);
+    const honeypotChannel = {
+      isTextBased: () => true,
+      isSendable: () => true,
+      messages: { fetch: mock(async () => ({ edit: embedEdit })) },
+      send: mock(async () => ({ id: '999999999999999998' })),
+    };
+
+    await service.inspectMessage(
+      createMessage({
+        channelId: HONEYPOT_CHANNEL_ID,
+        channel: honeypotChannel,
+      }),
+    );
+
+    expect(emExecute).toHaveBeenCalledTimes(1);
+    const [sql] = emExecute.mock.calls[0];
+    expect(String(sql)).not.toContain('$1');
+    expect(embedEdit).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(embedEdit.mock.calls[0][0])).toContain(
+      'Поймано спаммеров: 7',
+    );
+  });
+
+  it('attaches the triggering message content and image to the softban log', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(
+      async () => new Response(new Uint8Array([1, 2, 3, 4])),
+    ) as unknown as typeof fetch;
+
+    try {
+      await service.inspectMessage(
+        createMessage({
+          channelId: HONEYPOT_CHANNEL_ID,
+          content: 'free coins https://scam.example',
+          attachments: new Map([
+            [
+              'image',
+              {
+                contentType: 'image/png',
+                name: 'promo.png',
+                url: 'https://cdn.example.com/promo.png',
+                size: 4,
+              },
+            ],
+            [
+              'document',
+              {
+                contentType: 'text/plain',
+                name: 'notes.txt',
+                url: 'https://cdn.example.com/notes.txt',
+                size: 10,
+              },
+            ],
+          ]),
+        }),
+      );
+
+      const softbanLog = logSend.mock.calls.find(([payload]) =>
+        JSON.stringify(payload.embeds).includes('Mahoraga Softban'),
+      );
+      expect(softbanLog).toBeDefined();
+
+      const [payload] = softbanLog!;
+      const embedJson = JSON.stringify(payload.embeds);
+      expect(embedJson).toContain('free coins https://scam.example');
+      expect(embedJson).toContain('Honeypot message');
+      expect(embedJson).toContain(
+        `https://discord.com/channels/${GUILD_ID}/${HONEYPOT_CHANNEL_ID}/${MESSAGE_ID}`,
+      );
+      expect(embedJson).toContain(
+        '[notes.txt](https://cdn.example.com/notes.txt)',
+      );
+      expect(payload.files).toHaveLength(1);
+      expect(payload.files?.[0]?.name).toBe('promo.png');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

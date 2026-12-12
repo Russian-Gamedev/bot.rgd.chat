@@ -36,10 +36,13 @@ export class MahoragaCaseService {
     reason: MahoragaReason,
     guildId: string,
   ): Promise<number> {
-    const rows = await this.em.execute<[{ total: string }]>(
-      'SELECT COALESCE(SUM(detection_count), 0)::int as total FROM mahoraga_cases WHERE reason = $1 AND source_guild_id = $2',
+    const rows = (await this.em.execute(
+      `select coalesce(sum(detection_count), 0)::int as total
+       from mahoraga_cases
+       where reason = ? and source_guild_id = ?`,
       [reason, this.parseDiscordId(guildId).toString()],
-    );
+      'all',
+    )) as Array<{ total: number | string }>;
     return Number(rows[0]?.total) || 0;
   }
 

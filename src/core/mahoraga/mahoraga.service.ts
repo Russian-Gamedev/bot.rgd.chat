@@ -20,12 +20,22 @@ import {
   getMahoragaDetectorMode,
   MahoragaCaseStatus,
   MahoragaDetectionMode,
+  MahoragaEvidence,
+  MahoragaEvidenceAttachment,
   MahoragaReason,
   MahoragaSoftbanResult,
 } from './mahoraga.types';
 import { MahoragaCaseService } from './mahoraga-case.service';
 import { MahoragaDetectionService } from './mahoraga-detection.service';
 import { MahoragaDiscordService } from './mahoraga-discord.service';
+
+const MAHORAGA_REASON_LABELS: Record<MahoragaReason, string> = {
+  [MahoragaReason.Honeypot]: 'Honeypot message',
+  [MahoragaReason.TextRepeat]: 'Repeated text',
+  [MahoragaReason.LinkRepeat]: 'Repeated link',
+  [MahoragaReason.ImageRepeat]: 'Repeated image',
+  [MahoragaReason.Manual]: 'Manual action',
+};
 
 @Injectable()
 export class MahoragaService {
@@ -104,6 +114,7 @@ export class MahoragaService {
         detection.userId,
         detection.guildId,
         detection.reason,
+        detection.evidence,
       );
     }
 
@@ -233,6 +244,7 @@ export class MahoragaService {
     userId: string,
     guildId: string,
     reason: MahoragaReason,
+    evidence?: MahoragaEvidence,
   ): Promise<MahoragaSoftbanResult> {
     const trackedMessages = await this.detectionService.getTrackedMessages(
       guildId,
@@ -241,6 +253,12 @@ export class MahoragaService {
     const channelCount = new Set(
       trackedMessages.map((entry) => entry.channelId),
     ).size;
+    // Start downloading the triggering images alongside the ban: fetching
+    // begins before the ban deletes the message, while the 5s temporary ban
+    // hides the download latency.
+    const evidenceFilesPromise = this.discordService.collectEvidenceFiles(
+      evidence?.attachments,
+    );
     const result = await this.discordService.applySoftbanToGuild(
       userId,
       guildId,
@@ -260,9 +278,18 @@ export class MahoragaService {
       );
     }
 
+    const evidenceFiles = await evidenceFilesPromise;
     await this.discordService.logEvent(
       guildId,
-      this.createSoftbanResultEmbed(userId, reason, channelCount, result),
+      this.createSoftbanResultEmbed(
+        userId,
+        reason,
+        channelCount,
+        result,
+        evidence,
+        evidenceFiles.skipped,
+      ),
+      evidenceFiles.files,
     );
     return result;
   }
@@ -272,6 +299,8 @@ export class MahoragaService {
     reason: MahoragaReason,
     channelCount: number,
     result: MahoragaSoftbanResult,
+    evidence?: MahoragaEvidence,
+    skippedAttachments: MahoragaEvidenceAttachment[] = [],
   ): EmbedBuilder {
     const applied = result.status === 'applied';
     const embed = new EmbedBuilder()
@@ -284,10 +313,45 @@ export class MahoragaService {
       )
       .addFields(
         { name: 'User', value: `<@${userId}>`, inline: true },
-        { name: 'Reason', value: reason, inline: true },
+        {
+          name: 'Reason',
+          value: MAHORAGA_REASON_LABELS[reason],
+          inline: true,
+        },
         { name: 'Channels', value: String(channelCount), inline: true },
       )
       .setTimestamp();
+
+    const trigger = evidence?.url ?? evidence?.note;
+    if (trigger) {
+      embed.addFields({ name: 'Trigger', value: trigger.slice(0, 1024) });
+    }
+    if (evidence?.content) {
+      embed.addFields({
+        name: 'Message',
+        value: this.formatEvidenceQuote(evidence.content),
+      });
+    }
+    if (evidence?.channelId && evidence.messageId) {
+      const sourceGuildId = evidence.guildId ?? result.guildId;
+      embed.addFields({
+        name: 'Source',
+        value: `[Jump to message](https://discord.com/channels/${sourceGuildId}/${evidence.channelId}/${evidence.messageId})`,
+      });
+    }
+    if (skippedAttachments.length > 0) {
+      embed.addFields({
+        name: 'Attachments',
+        value: skippedAttachments
+          .map((attachment) =>
+            attachment.name
+              ? `[${attachment.name}](${attachment.url})`
+              : attachment.url,
+          )
+          .join('\n')
+          .slice(0, 1024),
+      });
+    }
 
     if (result.cleanup) {
       embed.addFields({
@@ -303,6 +367,12 @@ export class MahoragaService {
       embed.addFields({ name: 'Detail', value: result.detail.slice(0, 1024) });
     }
     return embed;
+  }
+
+  private formatEvidenceQuote(content: string): string {
+    const truncated =
+      content.length > 1024 ? `${content.slice(0, 1021)}…` : content;
+    return `> ${truncated.replace(/\n/g, '\n> ')}`;
   }
 
   private getSoftbanDescription(
@@ -333,17 +403,19 @@ export class MahoragaService {
       ? this.caseService.parseDiscordId(dto.guild_id).toString()
       : undefined;
 
+    const evidence: MahoragaEvidence = {
+      reason: MahoragaReason.Manual,
+      guildId,
+      actorId,
+      note: dto.reason,
+      createdAt: new Date().toISOString(),
+    };
+
     const result = await this.caseService.registerCase({
       userId,
       status: MahoragaCaseStatus.Active,
       reason: MahoragaReason.Manual,
-      evidence: {
-        reason: MahoragaReason.Manual,
-        guildId,
-        actorId,
-        note: dto.reason,
-        createdAt: new Date().toISOString(),
-      },
+      evidence,
     });
 
     if (result.shouldApplySoftban && guildId) {
@@ -351,6 +423,7 @@ export class MahoragaService {
         userId,
         guildId,
         MahoragaReason.Manual,
+        evidence,
       );
     }
     this.metrics?.recordMahoragaDetection({

@@ -20,6 +20,13 @@ export enum MahoragaReason {
   Manual = 'manual',
 }
 
+export interface MahoragaEvidenceAttachment {
+  url: string;
+  name: string;
+  contentType?: string;
+  size?: number;
+}
+
 export interface MahoragaEvidence {
   reason: MahoragaReason;
   guildId?: string;
@@ -31,6 +38,8 @@ export interface MahoragaEvidence {
   url?: string;
   imageHash?: string;
   contentPreview?: string;
+  content?: string;
+  attachments?: MahoragaEvidenceAttachment[];
   note?: string;
   createdAt: string;
 }

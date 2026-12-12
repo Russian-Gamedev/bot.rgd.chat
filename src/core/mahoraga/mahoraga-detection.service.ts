@@ -32,6 +32,8 @@ const IMAGE_REPEAT_LIMIT = 2;
 const IMAGE_WINDOW_SECONDS = 600;
 const MESSAGE_TRACKING_WINDOW_SECONDS = 600;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_EVIDENCE_CONTENT_LENGTH = 2000;
+const MAX_EVIDENCE_ATTACHMENTS = 10;
 
 @Injectable()
 export class MahoragaDetectionService {
@@ -172,6 +174,14 @@ export class MahoragaDetectionService {
       detectorMode === MahoragaDetectionMode.Monitor
         ? MahoragaCaseStatus.Observed
         : MahoragaCaseStatus.Active;
+    const attachments = [...message.attachments.values()]
+      .slice(0, MAX_EVIDENCE_ATTACHMENTS)
+      .map((attachment) => ({
+        url: attachment.url,
+        name: attachment.name,
+        contentType: attachment.contentType ?? undefined,
+        size: attachment.size,
+      }));
 
     return {
       userId: message.author.id,
@@ -187,6 +197,12 @@ export class MahoragaDetectionService {
         messageId: message.id,
         matchedValue,
         contentPreview: normalizeMessageText(message.content).slice(0, 160),
+        // Full original text plus attachment URLs are captured before the ban
+        // deletes the message, so the log can show what actually triggered it.
+        content: message.content
+          ? message.content.slice(0, MAX_EVIDENCE_CONTENT_LENGTH)
+          : undefined,
+        attachments: attachments.length > 0 ? attachments : undefined,
         createdAt: new Date().toISOString(),
         ...extra,
       },
