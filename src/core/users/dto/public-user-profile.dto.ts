@@ -60,10 +60,10 @@ export class PublicUserProfileDto {
   maxActiveStreak: number;
 
   @Expose()
-  banCount: number;
+  activityPublic: boolean;
 
   @Expose()
-  activityPublic: boolean;
+  profilePublic: boolean;
 
   @Expose()
   @Type(() => PublicUserProfileTagDto)

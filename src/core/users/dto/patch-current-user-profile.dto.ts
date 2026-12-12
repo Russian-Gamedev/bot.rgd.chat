@@ -76,6 +76,10 @@ export class PatchCurrentUserProfileDto {
   @IsOptional()
   @IsBoolean()
   activityPublic?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  profilePublic?: boolean;
 }
 
 function emptyStringToNull({ value }: { value: unknown }) {

@@ -79,6 +79,13 @@ export class UserProfileEntity extends BaseEntity {
   })
   activityPublic = false;
 
+  @Property({
+    fieldName: 'profile_public',
+    type: 'boolean',
+    defaultRaw: 'true',
+  })
+  profilePublic = true;
+
   @Property({ fieldName: 'active_streak', type: 'integer', default: 0 })
   activeStreak = 0;
 

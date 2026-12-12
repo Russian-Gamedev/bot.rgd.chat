@@ -26,6 +26,7 @@ import { JwtStrategy } from './jwt.strategy';
       ) => {
         return {
           secret: configService.get<string>('JWT_SECRET'),
+          signOptions: { expiresIn: '7d' },
         };
       },
     }),

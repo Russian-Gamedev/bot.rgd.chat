@@ -19,7 +19,7 @@ import { UserService } from './users.service';
 const USER_RESPONSE_CACHE_TTL_SECONDS = 300;
 const USER_RESPONSE_CACHE_MISS_TTL_SECONDS = 60;
 const USER_RESPONSE_CACHE_MISS = '-';
-const USER_RESPONSE_CACHE_VERSION = 'v7';
+const USER_RESPONSE_CACHE_VERSION = 'v8';
 
 @Injectable()
 export class PublicProfileService {
@@ -71,7 +71,7 @@ export class PublicProfileService {
     if (cached) {
       try {
         const response = toCachedPublicUserProfileDto(JSON.parse(cached));
-        if (response) {
+        if (response?.profilePublic) {
           this.metrics?.recordProfileCacheLookup('hit');
           return response;
         }
@@ -84,7 +84,7 @@ export class PublicProfileService {
     this.metrics?.recordProfileCacheLookup('miss');
 
     const profile = await this.userService.lookupProfile(lookup);
-    if (!profile) {
+    if (!profile?.profilePublic) {
       this.metrics?.recordProfileLookupNotFound(
         isNumericLookup ? 'id' : 'username',
       );

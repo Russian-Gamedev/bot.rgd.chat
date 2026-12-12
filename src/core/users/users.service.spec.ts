@@ -88,6 +88,23 @@ describe('UserService', () => {
     );
   });
 
+  it('returns visibility flags and fails closed for unknown ids', async () => {
+    const profile = new UserProfileEntity();
+    profile.user_id = 1n;
+    profile.profilePublic = false;
+    (userRepository.find as ReturnType<typeof mock>).mockResolvedValueOnce([
+      profile,
+    ]);
+
+    const result = await service.getProfilesVisibility(['1', '2', 'bad']);
+
+    expect(userRepository.find).toHaveBeenCalledWith(
+      { user_id: { $in: [1n, 2n] } },
+      { fields: ['user_id', 'profilePublic'] },
+    );
+    expect(result).toEqual({ '1': false, '2': false, bad: false });
+  });
+
   it('does not hide invalid experience amounts', async () => {
     const member = new MemberProfileEntity();
     member.user_id = 123n;
@@ -217,6 +234,7 @@ describe('UserService', () => {
     const result = await service.updateProfileInfo(123n, {
       bannerAlt: 'https://example.com/banner.png',
       birthDate: new Date('2001-02-03T00:00:00.000Z'),
+      profilePublic: false,
       info: {
         about: '  new about  ',
       },
@@ -224,6 +242,7 @@ describe('UserService', () => {
 
     expect(result.banner_alt).toBe('https://example.com/banner.png');
     expect(result.birthDate).toEqual(new Date('2001-02-03T00:00:00.000Z'));
+    expect(result.profilePublic).toBe(false);
     expect(result.profileInfo).toEqual({
       about: 'new about',
       links: [

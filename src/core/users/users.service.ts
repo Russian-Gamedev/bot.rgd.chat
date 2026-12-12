@@ -115,11 +115,13 @@ export class UserService {
        from (
          select u.user_id, u.username, u.nickname, u.avatar_url
          from users u
-         where lower(u.username) %> ? or lower(u.nickname) %> ?
+         where (lower(u.username) %> ? or lower(u.nickname) %> ?)
+           and u.profile_public = true
          union
          select u.user_id, u.username, u.nickname, u.avatar_url
          from users u
          where u.user_id::text like ? || '%'
+           and u.profile_public = true
        ) c
        order by
          (c.user_id::text = ?) desc,
@@ -147,6 +149,31 @@ export class UserService {
     return rows.map(toSearchResultDto);
   }
 
+  async getProfilesVisibility(
+    ids: DiscordID[],
+  ): Promise<Record<string, boolean>> {
+    const normalizedIds = ids.map((id) => String(id));
+    const visibility: Record<string, boolean> = Object.fromEntries(
+      normalizedIds.map((id) => [id, false]),
+    );
+    const uniqueIds = [...new Set(normalizedIds)].filter(isUnsignedInteger);
+
+    if (uniqueIds.length === 0) {
+      return visibility;
+    }
+
+    const profiles = await this.userRepository.find(
+      { user_id: { $in: uniqueIds.map((id) => BigInt(id)) } },
+      { fields: ['user_id', 'profilePublic'] },
+    );
+
+    for (const profile of profiles) {
+      visibility[profile.user_id.toString()] = profile.profilePublic;
+    }
+
+    return visibility;
+  }
+
   async updateProfileInfo(
     userId: DiscordID,
     dto: PatchCurrentUserProfileDto,
@@ -163,6 +190,10 @@ export class UserService {
 
     if (hasOwn(dto, 'activityPublic')) {
       profile.activityPublic = dto.activityPublic ?? false;
+    }
+
+    if (hasOwn(dto, 'profilePublic')) {
+      profile.profilePublic = dto.profilePublic ?? true;
     }
 
     if (dto.info) {

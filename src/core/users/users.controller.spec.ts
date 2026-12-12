@@ -49,7 +49,7 @@ describe('UsersController', () => {
       lastActiveAt: new Date('2026-06-13T00:00:00.000Z'),
       activeStreak: 3,
       maxActiveStreak: 5,
-      banCount: 0,
+      profilePublic: true,
       tags: [],
       ...overrides,
     } as PublicUserProfileDto;
@@ -235,6 +235,23 @@ describe('UsersController', () => {
     );
   });
 
+  it('returns profile visibility flags', async () => {
+    const expected = { '1': true, '2': false };
+    const userService = createUserService({
+      getProfilesVisibility: mock(async () => expected),
+    });
+    const controller = new UsersController(
+      userService,
+      createPublicProfileService(),
+      createProjectsService(),
+    );
+
+    const result = await controller.getVisibility('1, 2,');
+
+    expect(userService.getProfilesVisibility).toHaveBeenCalledWith(['1', '2']);
+    expect(result).toEqual(expected);
+  });
+
   it('returns published projects using the resolved profile id', async () => {
     const userService = createUserService({
       lookupProfile: mock(async () => createProfile({ user_id: 456n })),
@@ -270,6 +287,24 @@ describe('UsersController', () => {
         'missing',
         plainToInstance(ProjectListQueryDto, {}),
       ),
+    ).rejects.toThrow(NotFoundException);
+    expect(projectsService.listByUser).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for projects when the profile is hidden', async () => {
+    const projectsService = createProjectsService();
+    const controller = new UsersController(
+      createUserService({
+        lookupProfile: mock(async () =>
+          createProfile({ user_id: 456n, profilePublic: false }),
+        ),
+      }),
+      createPublicProfileService(),
+      projectsService,
+    );
+
+    await expect(
+      controller.getProjects('Alice', plainToInstance(ProjectListQueryDto, {})),
     ).rejects.toThrow(NotFoundException);
     expect(projectsService.listByUser).not.toHaveBeenCalled();
   });

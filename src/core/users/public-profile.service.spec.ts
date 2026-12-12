@@ -40,7 +40,7 @@ function createCachedResponse(overrides: Record<string, unknown> = {}) {
     lastActiveAt: '2026-06-13T00:00:00.000Z',
     activeStreak: 3,
     maxActiveStreak: 5,
-    banCount: 0,
+    profilePublic: true,
     tags: [],
     ...overrides,
   };
@@ -118,6 +118,37 @@ describe('PublicProfileService', () => {
       'EX',
       60,
     );
+  });
+
+  it('throws NotFoundException and caches a miss for a hidden profile', async () => {
+    (
+      userService.lookupProfile as ReturnType<typeof mock>
+    ).mockResolvedValueOnce(createProfile(123n, { profilePublic: false }));
+
+    await expect(service.getPublicProfile('alice')).rejects.toThrow(
+      NotFoundException,
+    );
+
+    expect(userService.lookupProfile).toHaveBeenCalledWith('alice');
+    expect(redis.set).toHaveBeenCalledWith(
+      expect.stringContaining('users:lookup-profile-response'),
+      '-',
+      'EX',
+      60,
+    );
+  });
+
+  it('does not serve a cached profile that was hidden afterwards', async () => {
+    (redis.get as ReturnType<typeof mock>).mockResolvedValueOnce(
+      JSON.stringify(createCachedResponse({ profilePublic: false })),
+    );
+
+    await expect(service.getPublicProfile('alice')).rejects.toThrow(
+      NotFoundException,
+    );
+
+    expect(redis.del).toHaveBeenCalled();
+    expect(userService.lookupProfile).toHaveBeenCalledWith('alice');
   });
 
   it('records an id lookup when a numeric profile is missing', async () => {

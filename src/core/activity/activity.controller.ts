@@ -83,9 +83,13 @@ export class ActivityController {
 
     const requesterId =
       actor?.type === ActorType.User ? BigInt(actor.id) : null;
-    const showDays =
-      (requesterId !== null && requesterId === BigInt(userId)) ||
-      profile.activityPublic;
+    const isOwner = requesterId !== null && requesterId === BigInt(userId);
+
+    if (!profile.profilePublic && !isOwner) {
+      throw new NotFoundException('User profile was not found.');
+    }
+
+    const showDays = isOwner || profile.activityPublic;
 
     const [start, end] = getActivityRange(
       query.months ?? DEFAULT_ACTIVITY_RANGE_MONTHS,

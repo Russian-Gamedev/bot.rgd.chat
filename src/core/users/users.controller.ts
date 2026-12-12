@@ -65,10 +65,21 @@ export class UsersController {
     @Query() query: ProjectListQueryDto,
   ) {
     const profile = await this.userService.lookupProfile(lookup);
-    if (!profile) {
+    if (!profile?.profilePublic) {
       throw new NotFoundException('User profile was not found.');
     }
     return this.projectsService.listByUser(profile.user_id.toString(), query);
+  }
+
+  @Get('visibility')
+  async getVisibility(@Query('ids') ids = '') {
+    const requestedIds = ids
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean)
+      .slice(0, 100);
+
+    return this.userService.getProfilesVisibility(requestedIds);
   }
 
   @Get(':id')
