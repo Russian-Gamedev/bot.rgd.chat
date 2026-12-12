@@ -19,7 +19,7 @@ ENV NODE_ENV=production
 # Build a Linux Bun standalone executable inside the container.
 RUN bun run build.ts
 
-FROM alpine:3.24 AS production
+FROM alpine:3.25 AS production
 
 WORKDIR /app
 
