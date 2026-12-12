@@ -9,7 +9,7 @@
         "@aws-sdk/s3-request-presigner": "^3.1176.0",
         "@discordjs/voice": "^0.19.2",
         "@mikro-orm/core": "^7.2.10",
-        "@mikro-orm/decorators": "^7.2.10",
+        "@mikro-orm/decorators": "^7.2.13",
         "@mikro-orm/migrations": "^7.2.10",
         "@mikro-orm/nestjs": "^7.1.0",
         "@mikro-orm/pglite": "^7.2.10",
@@ -194,7 +194,7 @@
 
     "@mikro-orm/core": ["@mikro-orm/core@7.2.10", "", { "peerDependencies": { "dataloader": "2.2.3" }, "optionalPeers": ["dataloader"] }, "sha512-ZGRGWT6xmh92u3hdQ7hv9I4XtDTDVaDzKunlLi9T5k/abygY79MWrLeBG1a69991CwVPpQfnlNtGW47oQUlpWg=="],
 
-    "@mikro-orm/decorators": ["@mikro-orm/decorators@7.2.10", "", { "peerDependencies": { "@mikro-orm/core": "7.2.10", "reflect-metadata": "^0.1.0 || ^0.2.0" }, "optionalPeers": ["reflect-metadata"] }, "sha512-WQOKi+G11ev8DbDEnYo6dBXB7Oh5g3IfdqIjAzyGjWBhS/JfmCJ5pysceVVrHq3XYTkfvAF5FJzAyqcoWwa/gg=="],
+    "@mikro-orm/decorators": ["@mikro-orm/decorators@7.2.13", "", { "peerDependencies": { "@mikro-orm/core": "7.2.13", "reflect-metadata": "^0.1.0 || ^0.2.0" }, "optionalPeers": ["reflect-metadata"] }, "sha512-zDpyHO7/S81fUqadom3h8If0LYaSKQkpOslIDZAzvr2e97N2CF1lg0+S+b5/iP86id6nRa1lIYraL/k5KWIkjQ=="],
 
     "@mikro-orm/migrations": ["@mikro-orm/migrations@7.2.10", "", { "dependencies": { "@mikro-orm/sql": "7.2.10" }, "peerDependencies": { "@mikro-orm/core": "7.2.10" } }, "sha512-r+Dyftllq8CrrTaznixUkPd3Vl5FWIy++ZKamsVuw0jD0tEjVTHi2lA/87eGVxTbkNJsrs3Ov6ynI5B3/kJYZA=="],
 
