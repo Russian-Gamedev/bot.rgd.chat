@@ -10,7 +10,7 @@
         "@discordjs/voice": "^0.19.2",
         "@mikro-orm/core": "^7.2.10",
         "@mikro-orm/decorators": "^7.2.10",
-        "@mikro-orm/migrations": "^7.2.10",
+        "@mikro-orm/migrations": "^7.2.13",
         "@mikro-orm/nestjs": "^7.1.0",
         "@mikro-orm/pglite": "^7.2.10",
         "@mikro-orm/postgresql": "^7.2.10",
@@ -196,7 +196,7 @@
 
     "@mikro-orm/decorators": ["@mikro-orm/decorators@7.2.10", "", { "peerDependencies": { "@mikro-orm/core": "7.2.10", "reflect-metadata": "^0.1.0 || ^0.2.0" }, "optionalPeers": ["reflect-metadata"] }, "sha512-WQOKi+G11ev8DbDEnYo6dBXB7Oh5g3IfdqIjAzyGjWBhS/JfmCJ5pysceVVrHq3XYTkfvAF5FJzAyqcoWwa/gg=="],
 
-    "@mikro-orm/migrations": ["@mikro-orm/migrations@7.2.10", "", { "dependencies": { "@mikro-orm/sql": "7.2.10" }, "peerDependencies": { "@mikro-orm/core": "7.2.10" } }, "sha512-r+Dyftllq8CrrTaznixUkPd3Vl5FWIy++ZKamsVuw0jD0tEjVTHi2lA/87eGVxTbkNJsrs3Ov6ynI5B3/kJYZA=="],
+    "@mikro-orm/migrations": ["@mikro-orm/migrations@7.2.13", "", { "dependencies": { "@mikro-orm/sql": "7.2.13" }, "peerDependencies": { "@mikro-orm/core": "7.2.13" } }, "sha512-abY1rC09HtnRN+LGzwgqiWcEUBjpfodEE2m9kHH9yIbrzKbc0urwSkJYW0OhhEdLmJBrRGvpwB4dCETiUpscRg=="],
 
     "@mikro-orm/nestjs": ["@mikro-orm/nestjs@7.1.0", "", { "peerDependencies": { "@mikro-orm/core": "^7.0.0 || ^7.0.0-dev.0", "@nestjs/common": "^11.0.5 || ^12.0.0", "@nestjs/core": "^11.0.5 || ^12.0.0", "reflect-metadata": "^0.1.0 || ^0.2.0" } }, "sha512-S7UXOR4jYtl+lSl23GxQNoWaI3naf5WGUaWMjqZ1o+xcp+fha8une9Yu3qEizZNA+iulE4qA+yaB6sKnA67fbw=="],
 
@@ -204,7 +204,7 @@
 
     "@mikro-orm/postgresql": ["@mikro-orm/postgresql@7.2.10", "", { "dependencies": { "@mikro-orm/sql": "7.2.10", "kysely": "0.29.9", "pg": "8.23.1", "pg-cursor": "2.22.1", "postgres-array": "3.0.4", "postgres-date": "2.1.0", "postgres-interval": "4.1.0" }, "peerDependencies": { "@mikro-orm/core": "7.2.10" } }, "sha512-nJey5FEtes0+OhU6lr5ap4UK6MuNrRRNGMUw8ex8jSZbPM+c4tmHUjuR3TppB+0aB4xVV3k25RShW5g4Ywy6nw=="],
 
-    "@mikro-orm/sql": ["@mikro-orm/sql@7.2.10", "", { "dependencies": { "kysely": "0.29.9" }, "peerDependencies": { "@mikro-orm/core": "7.2.10" } }, "sha512-A+pqqynIiJWcVzOcZsEtBt76S5iCphhQluqL+Qivep3rIbChVVQwPHBq926CXiYI1yc8QQfwglVTQj+Q3UILog=="],
+    "@mikro-orm/sql": ["@mikro-orm/sql@7.2.13", "", { "dependencies": { "kysely": "0.29.9" }, "peerDependencies": { "@mikro-orm/core": "7.2.13" } }, "sha512-xoRl9kfpH+sIdg0Zen7C9L5DMAS4jzIaSjwt26p5aJ63fZZLuQ1lHsZceZaIxw6dJ6RuWBIuVnsaFJQhLAsUcQ=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.5", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || ^2.0.0-alpha.4", "@emnapi/runtime": "^1.7.1 || ^2.0.0-alpha.4" } }, "sha512-HshSvXzmBxNzqejd3k/KemgQ3hdREUYFRRrgxOZ+gPljDIsO2SDZrVZMd4Z/HsxudQbE62OVyVFE8z9BCurfjA=="],
 
@@ -791,6 +791,10 @@
     "@discordjs/rest/@discordjs/collection": ["@discordjs/collection@2.1.1", "", {}, "sha512-LiSusze9Tc7qF03sLCujF5iZp7K+vRNEDBZ86FT9aQAv3vxMLihUvKvpsCWiQ2DJq1tVckopKm1rxomgNUc9hg=="],
 
     "@discordjs/ws/@discordjs/collection": ["@discordjs/collection@2.1.1", "", {}, "sha512-LiSusze9Tc7qF03sLCujF5iZp7K+vRNEDBZ86FT9aQAv3vxMLihUvKvpsCWiQ2DJq1tVckopKm1rxomgNUc9hg=="],
+
+    "@mikro-orm/pglite/@mikro-orm/sql": ["@mikro-orm/sql@7.2.10", "", { "dependencies": { "kysely": "0.29.9" }, "peerDependencies": { "@mikro-orm/core": "7.2.10" } }, "sha512-A+pqqynIiJWcVzOcZsEtBt76S5iCphhQluqL+Qivep3rIbChVVQwPHBq926CXiYI1yc8QQfwglVTQj+Q3UILog=="],
+
+    "@mikro-orm/postgresql/@mikro-orm/sql": ["@mikro-orm/sql@7.2.10", "", { "dependencies": { "kysely": "0.29.9" }, "peerDependencies": { "@mikro-orm/core": "7.2.10" } }, "sha512-A+pqqynIiJWcVzOcZsEtBt76S5iCphhQluqL+Qivep3rIbChVVQwPHBq926CXiYI1yc8QQfwglVTQj+Q3UILog=="],
 
     "@nestjs/cli/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
