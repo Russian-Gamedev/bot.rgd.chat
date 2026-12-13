@@ -20,8 +20,14 @@ import { type AuthenticatedActor } from '#core/permissions/permissions.types';
 import { WalletService } from '#core/wallet/wallet.service';
 
 import { CreateEventDto, UpdateEventDto } from './dto/guild-event.dto';
-import { GUILD_EVENT_COST } from './guild-events.constants';
-import { GuildEventService } from './guild-events.service';
+import {
+  GUILD_EVENT_COST,
+  GUILD_EVENT_UPDATE_COST,
+} from './guild-events.constants';
+import {
+  GuildEventDataUpdate,
+  GuildEventService,
+} from './guild-events.service';
 
 @Controller('events')
 @UseGuards(ActorAuthGuard)
@@ -99,10 +105,57 @@ export class GuildEventsController {
     @Param('id') id: string,
     @Body() dto: UpdateEventDto,
   ) {
-    const authorId = BigInt(getActorUserId(actor));
-    const updated = await this.guildEventService.updateEvent(id, dto, authorId);
+    const userId = getActorUserId(actor);
+    const authorId = BigInt(userId);
+    const current = await this.guildEventService.findOwn(id, authorId);
+    if (!current) throw new NotFoundException('Event template not found');
+
+    const targetEvent = dto.event ?? current.event;
+    const targetMessage = dto.message ?? current.message;
+    const problems = GuildEventService.validateTemplate(
+      targetMessage,
+      GuildEventsParameters[targetEvent],
+    );
+    if (problems.length) {
+      throw new BadRequestException(`Invalid template: ${problems.join('; ')}`);
+    }
+
+    const tx = await this.walletService.debit(
+      userId,
+      GUILD_EVENT_UPDATE_COST,
+      'events:update',
+    );
+
+    const data: GuildEventDataUpdate = {};
+    if (dto.event !== undefined) {
+      data.event = dto.event;
+    }
+    if (dto.message !== undefined) {
+      data.message = dto.message;
+    }
+    if (dto.attachments !== undefined) {
+      if (dto.attachments.length > 0) {
+        data.attachments = dto.attachments;
+      } else {
+        data.attachments = null;
+      }
+    }
+
+    const updated = await this.guildEventService.updateEvent(
+      id,
+      data,
+      authorId,
+    );
     if (!updated) throw new NotFoundException('Event template not found');
-    return updated;
+
+    return {
+      id: updated.id,
+      event: updated.event,
+      message: updated.message,
+      attachments: updated.attachments,
+      author: updated.author,
+      balance_after: tx.balance_after.toString(),
+    };
   }
 
   @Delete(':id')

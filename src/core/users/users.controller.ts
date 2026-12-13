@@ -26,6 +26,15 @@ import { PublicProfileService } from './public-profile.service';
 import { UserService } from './users.service';
 
 const AVATAR_EXTENSIONS = new Set(['png', 'webp', 'gif']);
+const MAX_VISIBILITY_IDS = 100;
+
+function parseVisibilityIds(value: string): string[] {
+  return value
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .slice(0, MAX_VISIBILITY_IDS);
+}
 
 @Controller('users')
 export class UsersController {
@@ -72,14 +81,8 @@ export class UsersController {
   }
 
   @Get('visibility')
-  async getVisibility(@Query('ids') ids = '') {
-    const requestedIds = ids
-      .split(',')
-      .map((id) => id.trim())
-      .filter(Boolean)
-      .slice(0, 100);
-
-    return this.userService.getProfilesVisibility(requestedIds);
+  getProfilesVisibility(@Query('ids') ids = '') {
+    return this.userService.getProfilesVisibility(parseVisibilityIds(ids));
   }
 
   @Get(':id')

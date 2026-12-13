@@ -152,14 +152,11 @@ export class UserService {
   async getProfilesVisibility(
     ids: DiscordID[],
   ): Promise<Record<string, boolean>> {
-    const normalizedIds = ids.map((id) => String(id));
-    const visibility: Record<string, boolean> = Object.fromEntries(
-      normalizedIds.map((id) => [id, false]),
-    );
+    const normalizedIds = ids.map(String);
     const uniqueIds = [...new Set(normalizedIds)].filter(isUnsignedInteger);
 
     if (uniqueIds.length === 0) {
-      return visibility;
+      return toVisibilityMap(normalizedIds, new Set());
     }
 
     const profiles = await this.userRepository.find(
@@ -167,11 +164,13 @@ export class UserService {
       { fields: ['user_id', 'profilePublic'] },
     );
 
-    for (const profile of profiles) {
-      visibility[profile.user_id.toString()] = profile.profilePublic;
-    }
+    const publicIds = new Set(
+      profiles
+        .filter((profile) => profile.profilePublic)
+        .map((profile) => profile.user_id.toString()),
+    );
 
-    return visibility;
+    return toVisibilityMap(normalizedIds, publicIds);
   }
 
   async updateProfileInfo(
@@ -330,6 +329,13 @@ export class UserService {
 
 function isDefaultAvatar(avatar: string): boolean {
   return avatar.includes('/embed/avatars/');
+}
+
+function toVisibilityMap(
+  ids: string[],
+  publicIds: Set<string>,
+): Record<string, boolean> {
+  return Object.fromEntries(ids.map((id) => [id, publicIds.has(id)]));
 }
 
 function toSearchResultDto(row: {

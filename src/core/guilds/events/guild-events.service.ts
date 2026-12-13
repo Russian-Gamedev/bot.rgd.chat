@@ -1,8 +1,8 @@
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
-import { GuildEvents, GuildEventsParameters } from '#config/guilds';
+import { GuildEvents } from '#config/guilds';
 import { UserProfileEntity } from '#core/users/entities/user-profile.entity';
 import { pickRandom, pickWeighted } from '#lib/utils';
 import { GuildSettingsService } from '../settings/guild-settings.service';
@@ -34,6 +34,13 @@ export interface GuildEventView {
 export interface GuildEventListView extends GuildEventView {
   /** Chance the weighted lottery in getRandom picks this template next. */
   probability: number;
+}
+
+/** Partial update of a template; omitted fields are left unchanged. */
+export interface GuildEventDataUpdate {
+  event?: GuildEvents;
+  message?: string;
+  attachments?: string[] | null;
 }
 
 /** Params passed to getRandom; `guildId` is render context, not a template value. */
@@ -114,9 +121,20 @@ export class GuildEventService {
     return view;
   }
 
+  async findOwn(id: string, authorId: bigint): Promise<GuildEventView | null> {
+    const event = await this.guildEventRepository.findOne({
+      id,
+      author_id: authorId,
+    });
+    if (!event) return null;
+
+    const [view] = await this.enrichAuthors([event]);
+    return view;
+  }
+
   async updateEvent(
     id: string,
-    data: { message?: string; attachments?: string[] | null },
+    data: GuildEventDataUpdate,
     authorId: bigint,
   ): Promise<GuildEventView | null> {
     const event = await this.guildEventRepository.findOne({
@@ -125,16 +143,10 @@ export class GuildEventService {
     });
     if (!event) return null;
 
+    if (data.event !== undefined) {
+      event.event = data.event;
+    }
     if (data.message !== undefined) {
-      const problems = GuildEventService.validateTemplate(
-        data.message,
-        GuildEventsParameters[event.event],
-      );
-      if (problems.length) {
-        throw new BadRequestException(
-          `Invalid template: ${problems.join('; ')}`,
-        );
-      }
       event.message = data.message;
     }
     if (data.attachments !== undefined) {

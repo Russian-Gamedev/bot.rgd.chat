@@ -26,6 +26,10 @@ export class CreateEventDto {
 }
 
 export class UpdateEventDto {
+  @IsEnum(GuildEvents)
+  @IsOptional()
+  event?: GuildEvents;
+
   @IsString()
   @MaxLength(2000)
   @IsOptional()

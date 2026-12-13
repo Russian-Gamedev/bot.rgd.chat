@@ -246,7 +246,7 @@ describe('UsersController', () => {
       createProjectsService(),
     );
 
-    const result = await controller.getVisibility('1, 2,');
+    const result = await controller.getProfilesVisibility('1, 2,');
 
     expect(userService.getProfilesVisibility).toHaveBeenCalledWith(['1', '2']);
     expect(result).toEqual(expected);
