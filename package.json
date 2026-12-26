@@ -44,7 +44,7 @@
     "@aws-sdk/client-s3": "^3.1169.0",
     "@aws-sdk/s3-request-presigner": "^3.1176.0",
     "@discordjs/voice": "^0.19.2",
-    "@mikro-orm/core": "^7.2.10",
+    "@mikro-orm/core": "^7.2.14",
     "@mikro-orm/decorators": "^7.2.13",
     "@mikro-orm/migrations": "^7.2.13",
     "@mikro-orm/nestjs": "^7.1.0",
