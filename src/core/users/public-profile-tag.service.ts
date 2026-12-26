@@ -90,6 +90,11 @@ export class PublicProfileTagService {
   }
 
   private resolveRole(membership: MemberProfileEntity): Role | null {
+    // A membership row outlives the bot's presence in the guild; Discord
+    // answers "Unknown Guild" to any refresh attempt for such a guild.
+    const guild = this.client.guilds.cache.get(membership.guild_id.toString());
+    if (!guild) return null;
+
     const syncedAt = membership.roleSyncedAt?.getTime() ?? 0;
     if (Date.now() - syncedAt >= ROLE_TAG_SYNC_INTERVAL_MS) {
       void this.refreshMembershipRole(
@@ -105,8 +110,7 @@ export class PublicProfileTagService {
     const roleId = membership.highestRoleId;
     if (!roleId) return null;
 
-    const guild = this.client.guilds.cache.get(membership.guild_id.toString());
-    return guild?.roles.cache.get(roleId.toString()) ?? null;
+    return guild.roles.cache.get(roleId.toString()) ?? null;
   }
 
   @CreateRequestContext()
