@@ -225,6 +225,21 @@ describe('PublicProfileTagService', () => {
     expect(discordProfileSync.syncGuildMemberById).not.toHaveBeenCalled();
   });
 
+  it('does not refresh a stale member of a guild the bot is no longer in', async () => {
+    (memberProfileRepository.find as ReturnType<typeof mock>).mockResolvedValue(
+      [
+        createMemberProfile(10n, 123n, {
+          highestRoleId: 4n,
+          roleSyncedAt: new Date('2020-01-01T00:00:00.000Z'),
+        }),
+      ],
+    );
+    setGuilds(client, []);
+
+    await expect(service.getPublicProfileTags(123n)).resolves.toEqual([]);
+    expect(discordProfileSync.syncGuildMemberById).not.toHaveBeenCalled();
+  });
+
   it('skips roles when the guild or role is missing from the cache', async () => {
     (memberProfileRepository.find as ReturnType<typeof mock>).mockResolvedValue(
       [
