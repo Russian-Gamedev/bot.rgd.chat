@@ -36,7 +36,7 @@
     "@biomejs/biome": "^2.6.8",
     "@mikro-orm/cli": "^7.2.10",
     "@nestjs/cli": "^12.0.15",
-    "@nestjs/testing": "^12.2.0",
+    "@nestjs/testing": "^12.7.6",
     "@types/bun": "^1.4.4",
     "typescript": "^7.0.2"
   },
