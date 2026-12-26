@@ -7,6 +7,7 @@ const result = await Bun.build({
   target: 'bun',
   compile: {
     outfile: 'dist/bot',
+    trim: true,
   },
   external: [
     '@nestjs/microservices',

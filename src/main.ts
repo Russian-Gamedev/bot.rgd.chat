@@ -1,3 +1,4 @@
+import { type Server } from 'node:http';
 import {
   ConsoleLogger,
   INestApplication,
@@ -16,6 +17,8 @@ import './lib/polyfill';
 import { AppModule } from './app.module';
 
 const SHUTDOWN_TIMEOUT_MS = 15_000;
+const HEADERS_TIMEOUT_MS = 10_000;
+const HEADERS_CHECK_INTERVAL_MS = 5_000;
 const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
 type ShutdownSignal = (typeof SHUTDOWN_SIGNALS)[number];
@@ -91,6 +94,13 @@ async function main() {
   app.useWebSocketAdapter(new WsAdapter(app));
 
   const port = config.get<number>('PORT', 3000);
+  const httpServer = app.getHttpServer() as Server & {
+    connectionsCheckingInterval: number;
+  };
+  // Bun 1.5 enforces headersTimeout only on connectionsCheckingInterval ticks
+  // (30s by default), so both have to be set explicitly.
+  httpServer.headersTimeout = HEADERS_TIMEOUT_MS;
+  httpServer.connectionsCheckingInterval = HEADERS_CHECK_INTERVAL_MS;
   await app.listen(port, '0.0.0.0');
 
   const currentIP = await fetch('https://api.ipify.org').then((res) =>

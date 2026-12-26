@@ -132,12 +132,12 @@ describe('WalletService', () => {
     it('throws on non-positive amount', async () => {
       const user = createMockUser();
 
-      expect(service.credit(user.user_id, 0n, 'bad')).rejects.toBeInstanceOf(
-        InvalidAmountException,
-      );
-      expect(service.credit(user.user_id, -5n, 'bad')).rejects.toBeInstanceOf(
-        InvalidAmountException,
-      );
+      await expect(
+        service.credit(user.user_id, 0n, 'bad'),
+      ).rejects.toBeInstanceOf(InvalidAmountException);
+      await expect(
+        service.credit(user.user_id, -5n, 'bad'),
+      ).rejects.toBeInstanceOf(InvalidAmountException);
     });
 
     it('stores metadata when provided', async () => {
