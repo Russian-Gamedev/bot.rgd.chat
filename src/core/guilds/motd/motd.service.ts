@@ -41,7 +41,7 @@ export class MotdService {
   @Once('clientReady')
   @EnsureRequestContext()
   async onBotReady() {
-    /// fires immediately on startup to set the bot's MOTD status, then every minute via the Interval
+    await this.rebuildQueue();
     await this.setBotMotd();
   }
 
@@ -67,7 +67,7 @@ export class MotdService {
     }
   }
 
-  private async loadMotd() {
+  private async rebuildQueue() {
     const motds = await this.motdRepository.findAll();
     const entries: string[] = [
       ...motds.map((m) => `db:${m.content}`),
@@ -89,7 +89,7 @@ export class MotdService {
   async getMotd() {
     let entry = await this.redis.lpop(this.MOTD_CACHE_KEY);
     if (entry === null) {
-      await this.loadMotd();
+      await this.rebuildQueue();
       entry = await this.redis.lpop(this.MOTD_CACHE_KEY);
     }
     if (entry === null) return null;
@@ -116,15 +116,20 @@ export class MotdService {
     motd.author_id = authorId;
     motd.content = content;
     await this.em.persist(motd).flush();
-    await this.loadMotd();
+    await this.redis.lpush(this.MOTD_CACHE_KEY, `db:${content}`);
     await this.redis.del(this.LIST_CACHE_KEY);
     return motd;
   }
 
-  async removeMotd(id: number) {
-    await this.em.nativeDelete(MotdEntity, { id });
-    await this.loadMotd();
+  async removeMotd(id: number, authorId: bigint) {
+    const motd = await this.motdRepository.findOne({ id, author_id: authorId });
+    if (!motd) return false;
+
+    await this.em.remove(motd).flush();
+    // One queue slot per row: same-content rows by other authors keep theirs.
+    await this.redis.lrem(this.MOTD_CACHE_KEY, 1, `db:${motd.content}`);
     await this.redis.del(this.LIST_CACHE_KEY);
+    return true;
   }
 
   async listMotds() {

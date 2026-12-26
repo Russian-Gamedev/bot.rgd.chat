@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  NotFoundException,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { getActorUserId } from '#core/permissions/actor-user-id';
 import { Actor } from '#core/permissions/permissions.decorator';
 import { ActorAuthGuard } from '#core/permissions/permissions.guard';
@@ -42,5 +51,26 @@ export class MotdController {
       content: motd.content,
       balance_after: tx.balance_after.toString(),
     };
+  }
+
+  @Delete(':id')
+  @UseGuards(ActorAuthGuard)
+  async removeMotd(
+    @Actor() actor: AuthenticatedActor,
+    @Param('id') id: string,
+  ) {
+    const motdId = Number(id);
+    if (!Number.isInteger(motdId)) {
+      throw new NotFoundException('MOTD not found');
+    }
+
+    const removed = await this.motdService.removeMotd(
+      motdId,
+      BigInt(getActorUserId(actor)),
+    );
+
+    if (!removed) throw new NotFoundException('MOTD not found');
+
+    return { removed };
   }
 }
