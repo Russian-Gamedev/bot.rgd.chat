@@ -70,3 +70,17 @@ jobs:
             GIT_COMMIT_MESSAGE=${{ github.event.head_commit.message }}
           cache-from: type=registry,ref=ghcr.io/russian-gamedev/bot.rgd.chat:cache
           cache-to: type=registry,ref=ghcr.io/russian-gamedev/bot.rgd.chat:cache,mode=max
+
+  remote-update:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p ${{ secrets.SSH_PORT }} ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Pull images and restart
+        run: ssh ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }} -p ${{ secrets.SSH_PORT }} "update rgd_chat"
