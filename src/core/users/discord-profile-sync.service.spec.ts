@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
-import { Client, Collection, GuildMember, type Role, User } from 'discord.js';
+import {
+  Client,
+  Collection,
+  DiscordAPIError,
+  GuildMember,
+  type Role,
+  User,
+} from 'discord.js';
 
 import { DiscordProfileSyncService } from './discord-profile-sync.service';
 import { MemberProfileEntity } from './entities/member-profile.entity';
@@ -95,6 +102,72 @@ describe('DiscordProfileSyncService', () => {
         ],
       }),
     );
+  });
+
+  it('marks profiles as deleted when Discord reports an unknown user during the sweep', async () => {
+    userRepository = {
+      find: mock(async () => [
+        Object.assign(new UserProfileEntity(), { user_id: 123n }),
+      ]),
+      nativeUpdate: mock(async () => 1),
+    } as unknown as EntityRepository<UserProfileEntity>;
+    client = {
+      users: {
+        fetch: mock(() =>
+          Promise.reject(
+            new DiscordAPIError(
+              { code: 10013, message: 'Unknown User' },
+              10013,
+              404,
+              'GET',
+              'https://discord.com/api/v10/users/123',
+              {},
+            ),
+          ),
+        ),
+      },
+    } as unknown as Client;
+    service = new DiscordProfileSyncService(
+      userRepository,
+      memberProfileRepository,
+      em,
+      client,
+    );
+
+    await service.sweepDeletedUsers();
+
+    expect(userRepository.find).toHaveBeenCalledWith(
+      expect.objectContaining({ discordDeleted: false }),
+    );
+    expect(userRepository.nativeUpdate).toHaveBeenCalledWith(
+      { user_id: 123n },
+      expect.objectContaining({
+        discordDeleted: true,
+        avatar_url: expect.stringContaining('/embed/avatars/'),
+      }),
+    );
+  });
+
+  it('keeps profiles that still exist on Discord during the sweep', async () => {
+    userRepository = {
+      find: mock(async () => [
+        Object.assign(new UserProfileEntity(), { user_id: 123n }),
+      ]),
+      nativeUpdate: mock(async () => 1),
+    } as unknown as EntityRepository<UserProfileEntity>;
+    client = {
+      users: { fetch: mock(async () => createUser('123')) },
+    } as unknown as Client;
+    service = new DiscordProfileSyncService(
+      userRepository,
+      memberProfileRepository,
+      em,
+      client,
+    );
+
+    await service.sweepDeletedUsers();
+
+    expect(userRepository.nativeUpdate).not.toHaveBeenCalled();
   });
 
   it('stores guild-specific Discord member fields and the highest role', async () => {

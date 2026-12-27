@@ -80,7 +80,10 @@ export class UserService {
     }
 
     if (isUnsignedInteger(normalizedLookup)) {
-      return this.getProfile(normalizedLookup);
+      return this.userRepository.findOne({
+        user_id: BigInt(normalizedLookup),
+        discordDeleted: false,
+      });
     }
 
     const normalizedName = normalizedLookup.toLowerCase();
@@ -88,6 +91,7 @@ export class UserService {
       .createQueryBuilder('u')
       .where(raw('lower(u.username) = ?', [normalizedName]))
       .orWhere(raw('lower(u.nickname) = ?', [normalizedName]))
+      .andWhere('u.discord_deleted = false')
       .limit(1)
       .getSingleResult();
   }
@@ -117,11 +121,13 @@ export class UserService {
          from users u
          where (lower(u.username) %> ? or lower(u.nickname) %> ?)
            and u.profile_public = true
+           and u.discord_deleted = false
          union
          select u.user_id, u.username, u.nickname, u.avatar_url
          from users u
          where u.user_id::text like ? || '%'
            and u.profile_public = true
+           and u.discord_deleted = false
        ) c
        order by
          (c.user_id::text = ?) desc,

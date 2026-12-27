@@ -45,6 +45,7 @@ import { Migration20261006030000 } from './Migration20261006030000';
 import { Migration20261007000000 } from './Migration20261007000000';
 import { Migration20261024190000 } from './Migration20261024190000';
 import { Migration20261210000000 } from './Migration20261210000000';
+import { Migration20261227090000 } from './Migration20261227090000';
 export const migrations = [
   Migration20251008130615,
   Migration20251008183605,
@@ -93,4 +94,5 @@ export const migrations = [
   Migration20261007000000,
   Migration20261024190000,
   Migration20261210000000,
+  Migration20261227090000,
 ];

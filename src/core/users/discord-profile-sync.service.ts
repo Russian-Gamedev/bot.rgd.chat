@@ -1,7 +1,8 @@
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
-import { Injectable } from '@nestjs/common';
-import { Client, GuildMember, User } from 'discord.js';
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { Client, DiscordAPIError, GuildMember, User } from 'discord.js';
 
 import {
   getDefaultAvatar,
@@ -13,6 +14,10 @@ import type { DiscordID } from '#root/lib/types';
 import { MemberProfileEntity } from './entities/member-profile.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
 
+const UNKNOWN_USER_CODE = 10013;
+const DELETED_USERS_SWEEP_INACTIVE_DAYS = 30;
+const DELETED_USERS_SWEEP_FETCH_DELAY_MS = 200;
+
 export interface EnsureMemberProfileResult {
   member: MemberProfileEntity;
   created: boolean;
@@ -20,6 +25,9 @@ export interface EnsureMemberProfileResult {
 
 @Injectable()
 export class DiscordProfileSyncService {
+  private readonly logger = new Logger(DiscordProfileSyncService.name);
+  private sweepPromise: Promise<void> | null = null;
+
   constructor(
     @InjectRepository(UserProfileEntity)
     private readonly userRepository: EntityRepository<UserProfileEntity>,
@@ -131,6 +139,62 @@ export class DiscordProfileSyncService {
     if (!member) return null;
 
     return this.syncMember(member);
+  }
+
+  /** Помечает профиль как удалённый в Discord и сбрасывает аватар на дефолт. */
+  async markUserDeleted(userId: DiscordID): Promise<void> {
+    await this.userRepository.nativeUpdate(
+      { user_id: BigInt(userId) },
+      {
+        discordDeleted: true,
+        avatar_url: getDefaultAvatar(userId.toString()),
+        updatedAt: new Date(),
+      },
+    );
+  }
+
+  @Cron(CronExpression.EVERY_DAY_AT_6AM, {
+    name: 'discord-deleted-users-sweep',
+  })
+  sweepDeletedUsers(): Promise<void> {
+    this.sweepPromise ??= this.sweepDeletedUsersInternal().finally(() => {
+      this.sweepPromise = null;
+    });
+
+    return this.sweepPromise;
+  }
+
+  private async sweepDeletedUsersInternal(): Promise<void> {
+    const staleBefore = new Date(
+      Date.now() - DELETED_USERS_SWEEP_INACTIVE_DAYS * 24 * 60 * 60 * 1000,
+    );
+    const candidates = await this.userRepository.find({
+      discordDeleted: false,
+      lastActiveAt: { $lt: staleBefore },
+    });
+
+    let deletedCount = 0;
+    for (const user of candidates) {
+      const isDeleted = await this.client.users
+        .fetch(user.user_id.toString())
+        .then(
+          () => false,
+          (error) =>
+            error instanceof DiscordAPIError &&
+            error.code === UNKNOWN_USER_CODE,
+        );
+
+      if (isDeleted) {
+        await this.markUserDeleted(user.user_id.toString());
+        deletedCount += 1;
+      }
+
+      await Bun.sleep(DELETED_USERS_SWEEP_FETCH_DELAY_MS);
+    }
+
+    this.logger.log(
+      `Deleted users sweep: checked ${candidates.length} inactive profiles, marked ${deletedCount} as deleted.`,
+    );
   }
 
   async ensureUserProfile(userId: DiscordID): Promise<UserProfileEntity> {

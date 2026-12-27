@@ -128,8 +128,28 @@ describe('UserService', () => {
   it('finds public profiles by numeric user id lookup', async () => {
     await service.lookupProfile('123');
 
-    expect(userRepository.findOne).toHaveBeenCalledWith({ user_id: 123n });
+    expect(userRepository.findOne).toHaveBeenCalledWith({
+      user_id: 123n,
+      discordDeleted: false,
+    });
     expect(userRepository.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
+  it('excludes discord-deleted profiles from lookup and search', async () => {
+    const qb = createQueryBuilderMock();
+    (
+      userRepository.createQueryBuilder as ReturnType<typeof mock>
+    ).mockReturnValueOnce(qb);
+    em.execute = mock(async () => []);
+
+    await service.lookupProfile('missing');
+    await service.searchProfiles('missing');
+
+    expect(qb.andWhere).toHaveBeenCalledWith('u.discord_deleted = false');
+    const [sql] = (em.execute as ReturnType<typeof mock>).mock.calls[0] as [
+      string,
+    ];
+    expect(sql).toContain('discord_deleted = false');
   });
 
   it('finds public profiles by username or nickname without case sensitivity', async () => {

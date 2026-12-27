@@ -66,6 +66,13 @@ export class UserProfileEntity extends BaseEntity {
   banCount = 0;
 
   @Property({
+    fieldName: 'discord_deleted',
+    type: 'boolean',
+    defaultRaw: 'false',
+  })
+  discordDeleted = false;
+
+  @Property({
     fieldName: 'last_active_at',
     type: 'timestamptz',
     defaultRaw: 'now()',
