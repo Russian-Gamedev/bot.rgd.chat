@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import type {
   ChatInputCommandInteraction,
-  GuildMember,
   MessageContextMenuCommandInteraction,
   UserContextMenuCommandInteraction,
 } from 'discord.js';
@@ -52,7 +51,7 @@ export class DiscordCommandMetricsInterceptor implements NestInterceptor {
     this.metrics.recordDiscordCommand({
       command,
       guildId: interaction.guildId,
-      roleSegment: getRoleSegment(interaction.member as GuildMember | null),
+      roleSegment: getRoleSegment(interaction.member),
       status,
     });
   }
@@ -63,17 +62,13 @@ function isCommandInteraction(
 ): interaction is CommandInteraction {
   if (typeof interaction !== 'object' || interaction === null) return false;
 
-  const candidate = interaction as {
-    isChatInputCommand?: () => boolean;
-    isContextMenuCommand?: () => boolean;
-  };
-
-  if (typeof candidate.isChatInputCommand !== 'function') return false;
-  if (candidate.isChatInputCommand()) return true;
-
   return (
-    typeof candidate.isContextMenuCommand === 'function' &&
-    candidate.isContextMenuCommand()
+    ('isChatInputCommand' in interaction &&
+      typeof interaction.isChatInputCommand === 'function' &&
+      interaction.isChatInputCommand()) ||
+    ('isContextMenuCommand' in interaction &&
+      typeof interaction.isContextMenuCommand === 'function' &&
+      interaction.isContextMenuCommand())
   );
 }
 

@@ -11,9 +11,9 @@ function createService(options?: {
   sendError?: Error;
   guildFetchError?: Error;
 }) {
-  const getSetting = mock(async () => options?.channelId ?? null);
+  const getString = mock(async () => options?.channelId ?? null);
   const guildSettingsService = {
-    getSetting,
+    getString,
   } as unknown as GuildSettingsService;
 
   const send = mock(async () => {

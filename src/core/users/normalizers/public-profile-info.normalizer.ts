@@ -16,7 +16,7 @@ export function normalizePublicProfileInfo(
   value: unknown,
   options: { legacyAbout?: unknown } = {},
 ): NormalizedPublicProfileInfo {
-  const source = isObject(value) ? (value as Partial<UserProfileInfo>) : {};
+  const source: Partial<UserProfileInfo> = isObject(value) ? value : {};
 
   return {
     about: normalizeAbout(source.about ?? options.legacyAbout),

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { IsIn, IsString, MaxLength } from 'class-validator';
 import { EmbedBuilder, MessageFlags } from 'discord.js';
 import Redis from 'ioredis';
 import {
@@ -9,23 +10,47 @@ import {
   StringOption,
 } from 'necord';
 import OpenAI from 'openai';
-import { hitFixedWindowThreshold } from '#lib/utils';
+import { hitFixedWindowThreshold, parseDto } from '#lib/utils';
 import {
   DrawnTarotCard,
   TarotDraw,
   TarotInterpretation,
   TarotPosition,
-  VerdictDirection,
 } from './taror.types';
 import { TAROT_CARDS } from './tarot.data';
 
-const VALID_DIRECTIONS: readonly VerdictDirection[] = [
+const VALID_DIRECTIONS = [
   'yes',
   'likely_yes',
   'uncertain',
   'likely_no',
   'no',
-];
+] as const;
+
+class TarotInterpretationDto {
+  @IsString()
+  @MaxLength(700)
+  context: string;
+
+  @IsString()
+  @MaxLength(700)
+  obstacle: string;
+
+  @IsString()
+  @MaxLength(700)
+  outcome: string;
+
+  @IsIn([...VALID_DIRECTIONS])
+  verdictDirection: (typeof VALID_DIRECTIONS)[number];
+
+  @IsString()
+  @MaxLength(500)
+  verdict: string;
+
+  @IsString()
+  @MaxLength(500)
+  advice: string;
+}
 
 const instructions = `Ты создаёшь развлекательный расклад Таро для Discord.
 
@@ -258,45 +283,12 @@ export class TarotCommand {
   }
 
   private validateTarotInterpretation(data: unknown): TarotInterpretation {
-    if (typeof data !== 'object' || data === null) {
-      throw new Error('Response must be a JSON object');
-    }
-
-    const obj = data as Record<string, unknown>;
-
-    if (typeof obj.context !== 'string' || obj.context.length > 700) {
-      throw new Error('context must be a string with max 700 characters');
-    }
-
-    if (typeof obj.obstacle !== 'string' || obj.obstacle.length > 700) {
-      throw new Error('obstacle must be a string with max 700 characters');
-    }
-
-    if (typeof obj.outcome !== 'string' || obj.outcome.length > 700) {
-      throw new Error('outcome must be a string with max 700 characters');
-    }
-
-    if (!VALID_DIRECTIONS.includes(obj.verdictDirection as VerdictDirection)) {
+    const dto = parseDto(TarotInterpretationDto, data);
+    if (!dto) {
       throw new Error(
-        'verdictDirection must be one of: yes, likely_yes, uncertain, likely_no, no',
+        'Invalid tarot interpretation: every field must be a string within limits and verdictDirection must be one of: yes, likely_yes, uncertain, likely_no, no',
       );
     }
-
-    if (typeof obj.verdict !== 'string' || obj.verdict.length > 500) {
-      throw new Error('verdict must be a string with max 500 characters');
-    }
-
-    if (typeof obj.advice !== 'string' || obj.advice.length > 500) {
-      throw new Error('advice must be a string with max 500 characters');
-    }
-
-    return {
-      context: obj.context,
-      obstacle: obj.obstacle,
-      outcome: obj.outcome,
-      verdictDirection: obj.verdictDirection as VerdictDirection,
-      verdict: obj.verdict,
-      advice: obj.advice,
-    };
+    return dto;
   }
 }

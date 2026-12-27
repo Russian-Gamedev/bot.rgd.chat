@@ -7,184 +7,25 @@ import {
   type OnApplicationBootstrap,
   Optional,
 } from '@nestjs/common';
+import { type ClassConstructor } from 'class-transformer';
 import Redis from 'ioredis';
 
 import { type GitInfo, GitInfoService } from '#common/git-info.service';
+import { parseDto } from '#lib/utils';
+import {
+  APP_LIFECYCLE_LAST_START_KEY,
+  APP_LIFECYCLE_LAST_STOP_KEY,
+  APP_LIFECYCLE_SCHEMA_VERSION,
+  AppLifecycleStartRecord,
+  AppLifecycleStopRecord,
+  type AppStartupContext,
+  createShutdownLogPayload,
+  createStartupLogPayload,
+  determineRestartCount,
+  determineStartupReason,
+  type StartupReason,
+} from './app-lifecycle.records';
 import { MetricsService } from './metrics/metrics.service';
-
-export const APP_LIFECYCLE_LAST_START_KEY = 'app:lifecycle:last-start';
-export const APP_LIFECYCLE_LAST_STOP_KEY = 'app:lifecycle:last-stop';
-const APP_LIFECYCLE_SCHEMA_VERSION = 2;
-
-export type StartupReason =
-  | 'initial_start'
-  | 'new_version'
-  | 'container_recreated'
-  | 'same_version_restart'
-  | 'crash_restart';
-
-export interface AppLifecycleStartRecord {
-  schemaVersion: number;
-  instanceId: string;
-  hostname?: string;
-  branch: string;
-  commit: string;
-  restartCount: number;
-  startedAt: string;
-}
-
-export interface AppLifecycleStopRecord {
-  schemaVersion: number;
-  instanceId: string;
-  hostname?: string;
-  branch: string;
-  commit: string;
-  stoppedAt: string;
-  signal: string | null;
-  graceful: boolean;
-}
-
-export interface AppStartupContext {
-  reason: StartupReason;
-  currentStart: AppLifecycleStartRecord;
-  previousStart?: AppLifecycleStartRecord;
-  previousStop?: AppLifecycleStopRecord;
-}
-
-export interface StartupLogPayload {
-  event: 'app_start';
-  reason: StartupReason;
-  reasonDescription: string;
-  restartCount: number;
-  currentInstanceId: string;
-  currentHostname: string;
-  currentCommit: string;
-  currentBranch: string;
-  previousInstanceId: string | null;
-  previousHostname: string | null;
-  previousCommit: string | null;
-  previousGraceful: boolean | null;
-  previousSignal: string | null;
-}
-
-export interface ShutdownLogPayload {
-  event: 'app_stop';
-  instanceId: string;
-  hostname: string;
-  commit: string;
-  branch: string;
-  graceful: boolean;
-  signal: string | null;
-}
-
-export function determineStartupReason(
-  previousStart: AppLifecycleStartRecord | undefined,
-  previousStop: AppLifecycleStopRecord | undefined,
-  currentCommit: string,
-  currentHostname: string,
-): StartupReason {
-  if (!previousStart) {
-    return 'initial_start';
-  }
-
-  if (previousStart.commit !== currentCommit) {
-    return 'new_version';
-  }
-
-  const previousShutdownWasGraceful =
-    previousStop?.instanceId === previousStart.instanceId &&
-    previousStop.graceful;
-  const previousHostname = previousStart.hostname ?? 'unknown';
-  const hostnameChanged =
-    currentHostname !== 'unknown' &&
-    previousHostname !== 'unknown' &&
-    previousHostname !== currentHostname;
-
-  if (hostnameChanged) {
-    return previousShutdownWasGraceful
-      ? 'container_recreated'
-      : 'crash_restart';
-  }
-
-  return previousShutdownWasGraceful ? 'same_version_restart' : 'crash_restart';
-}
-
-export function determineRestartCount(
-  previousStart: AppLifecycleStartRecord | undefined,
-  currentCommit: string,
-  reason: StartupReason,
-) {
-  if (!previousStart) {
-    return 0;
-  }
-
-  if (previousStart.commit !== currentCommit) {
-    return 0;
-  }
-
-  if (reason === 'container_recreated') {
-    return 0;
-  }
-
-  return (previousStart.restartCount ?? 0) + 1;
-}
-
-export function describeStartupReason(reason: StartupReason): string {
-  switch (reason) {
-    case 'initial_start':
-      return 'Первый запуск или состояние в Redis отсутствует';
-    case 'new_version':
-      return 'Новая версия (деплой)';
-    case 'container_recreated':
-      return 'Контейнер пересоздан без смены версии';
-    case 'same_version_restart':
-      return 'Перезапуск той же версии';
-    case 'crash_restart':
-      return 'Нештатный рестарт после краша';
-  }
-}
-
-export function createStartupLogPayload(
-  startupContext: AppStartupContext,
-): StartupLogPayload {
-  const previousStopMatches =
-    startupContext.previousStop?.instanceId ===
-    startupContext.previousStart?.instanceId;
-
-  return {
-    event: 'app_start',
-    reason: startupContext.reason,
-    reasonDescription: describeStartupReason(startupContext.reason),
-    restartCount: startupContext.currentStart.restartCount,
-    currentInstanceId: startupContext.currentStart.instanceId,
-    currentHostname: startupContext.currentStart.hostname ?? 'unknown',
-    currentCommit: startupContext.currentStart.commit,
-    currentBranch: startupContext.currentStart.branch,
-    previousInstanceId: startupContext.previousStart?.instanceId ?? null,
-    previousHostname: startupContext.previousStart?.hostname ?? null,
-    previousCommit: startupContext.previousStart?.commit ?? null,
-    previousGraceful: previousStopMatches
-      ? (startupContext.previousStop?.graceful ?? null)
-      : null,
-    previousSignal: previousStopMatches
-      ? (startupContext.previousStop?.signal ?? null)
-      : null,
-  };
-}
-
-export function createShutdownLogPayload(
-  shutdownRecord: AppLifecycleStopRecord,
-): ShutdownLogPayload {
-  return {
-    event: 'app_stop',
-    instanceId: shutdownRecord.instanceId,
-    hostname: shutdownRecord.hostname ?? 'unknown',
-    commit: shutdownRecord.commit,
-    branch: shutdownRecord.branch,
-    graceful: shutdownRecord.graceful,
-    signal: shutdownRecord.signal,
-  };
-}
 
 @Injectable()
 export class AppLifecycleService
@@ -214,7 +55,7 @@ export class AppLifecycleService
     try {
       const [previousStart, previousStop] = await Promise.all([
         this.readStartRecord(),
-        this.readRecord<AppLifecycleStopRecord>(APP_LIFECYCLE_LAST_STOP_KEY),
+        this.readRecord(AppLifecycleStopRecord, APP_LIFECYCLE_LAST_STOP_KEY),
       ]);
 
       const currentCommit = this.currentGitInfo.commit;
@@ -245,7 +86,7 @@ export class AppLifecycleService
       );
       this.metrics?.recordAppStartup(reason);
       this.metrics?.setBuildInfo(currentStart.branch, currentStart.commit);
-      this.metrics?.setAppRestartCount(currentStart.restartCount);
+      this.metrics?.setAppRestartCount(currentStart.restartCount ?? 0);
       this.metrics?.recordAppLifecycleEvent('startup', 'success');
     } catch (error) {
       this.metrics?.recordAppLifecycleEvent('startup', 'error');
@@ -319,24 +160,38 @@ export class AppLifecycleService
     return process.env.HOSTNAME?.trim() || 'unknown';
   }
 
-  private async readRecord<T>(key: string): Promise<T | undefined> {
+  private async readRecord<T extends object>(
+    cls: ClassConstructor<T>,
+    key: string,
+  ): Promise<T | undefined> {
     const raw = await this.redis.get(key);
     if (!raw) {
       return undefined;
     }
 
+    let parsed: unknown;
     try {
-      return JSON.parse(raw) as T;
+      parsed = JSON.parse(raw);
     } catch (error) {
       this.logger.warn(
         `Failed to parse lifecycle record "${key}": ${String(error)}`,
       );
       return undefined;
     }
+
+    const record = parseDto(cls, parsed);
+    if (!record) {
+      this.logger.warn(
+        `Ignoring lifecycle record "${key}": unsupported schema`,
+      );
+      return undefined;
+    }
+    return record;
   }
 
   private async readStartRecord() {
-    const record = await this.readRecord<Partial<AppLifecycleStartRecord>>(
+    const record = await this.readRecord(
+      AppLifecycleStartRecord,
       APP_LIFECYCLE_LAST_START_KEY,
     );
     if (!record) {
@@ -344,13 +199,13 @@ export class AppLifecycleService
     }
 
     return {
-      schemaVersion: record.schemaVersion ?? APP_LIFECYCLE_SCHEMA_VERSION,
-      instanceId: record.instanceId ?? 'unknown',
+      schemaVersion: record.schemaVersion,
+      instanceId: record.instanceId,
       hostname: record.hostname ?? 'unknown',
-      branch: record.branch ?? 'unknown',
-      commit: record.commit ?? 'unknown',
+      branch: record.branch,
+      commit: record.commit,
       restartCount: record.restartCount ?? 0,
-      startedAt: record.startedAt ?? new Date(0).toISOString(),
+      startedAt: record.startedAt,
     } satisfies AppLifecycleStartRecord;
   }
 

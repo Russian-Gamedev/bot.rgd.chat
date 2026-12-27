@@ -1,5 +1,27 @@
+type TimeInfo = {
+  years: number;
+  month: number;
+  weeks: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+};
+
+type TimeKeys = keyof TimeInfo;
+
+const keys: TimeKeys[] = [
+  'years',
+  'month',
+  'weeks',
+  'days',
+  'hours',
+  'minutes',
+  'seconds',
+];
+
 /** Splits seconds into calendar-ish time units used by bot messages. */
-export function getTimeInfo(t: number) {
+export function getTimeInfo(t: number): TimeInfo {
   const years = Math.floor(t / 31_536_000);
   t -= years * 31_536_000;
   const month = Math.floor(t / 2_592_000);
@@ -25,8 +47,6 @@ export function getTimeInfo(t: number) {
   };
 }
 
-type TimeKeys = keyof ReturnType<typeof getTimeInfo>;
-
 const formatMap: Record<TimeKeys, (value: number) => string> = {
   years: (value) => `${value} год.`,
   month: (value) => `${value} мес.`,
@@ -41,7 +61,7 @@ const formatMap: Record<TimeKeys, (value: number) => string> = {
 export function formatTime(t: number | bigint, parts = -1) {
   const time = getTimeInfo(Math.abs(Number(t)));
   let result = '';
-  const keys = Object.keys(time) as TimeKeys[];
+
   for (const key of keys) {
     if (time[key] > 0 && (parts === -1 || parts > 0)) {
       result += formatMap[key](time[key]) + ' ';

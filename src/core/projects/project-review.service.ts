@@ -1,8 +1,4 @@
-import {
-  type EntityManager,
-  type FilterQuery,
-  LockMode,
-} from '@mikro-orm/core';
+import { type FilterQuery, LockMode } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import {
   EntityRepository,
@@ -144,7 +140,7 @@ export class ProjectReviewService {
       });
       project.reviewEvents.add(event);
       await em.flush();
-      return this.projects.getEditor(id, actorId, true, em as EntityManager);
+      return this.projects.getEditor(id, actorId, true, em);
     });
   }
 }

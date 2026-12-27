@@ -24,7 +24,7 @@ import {
 import { MetricsService } from '#common/metrics/metrics.service';
 import { GuildSettings } from '#config/guilds';
 import { GuildSettingsService } from '#core/guilds/settings/guild-settings.service';
-import { cast, getDisplayAvatar } from '#lib/utils';
+import { getDisplayAvatar, isGuildMember } from '#lib/utils';
 
 import { type BarGateway } from './bar.gateway';
 import { ChannelType, ConnectedPayload } from './bar.protocol';
@@ -60,7 +60,8 @@ export class BarWatcher {
   }
 
   private async joinToChannelCommand(interaction: SlashCommandContext[0]) {
-    const member = interaction.member as GuildMember;
+    if (!isGuildMember(interaction.member)) return;
+    const member = interaction.member;
     const channel = member.voice.channel;
 
     if (!channel) {
@@ -236,10 +237,9 @@ export class BarWatcher {
   }
 
   private async getActiveMembers(guild: Guild) {
-    const activeRoleId = await this.guildSettings.getSetting<string>(
+    const activeRoleId = await this.guildSettings.getString(
       BigInt(guild.id),
       GuildSettings.ActiveRoleId,
-      null,
     );
     if (!activeRoleId) return [];
 
@@ -416,19 +416,14 @@ export class BarWatcher {
   }
 
   private normalizeMember(member: GuildMember | User | PartialUser) {
-    const username =
-      member instanceof GuildMember
-        ? member.displayName
-        : (member.username ?? 'Unknown user');
+    const username = isGuildMember(member)
+      ? member.displayName
+      : (member.username ?? 'Unknown user');
 
     return {
       id: member.id,
       username,
-      avatar_url: getDisplayAvatar(
-        cast<GuildMember | User>(member),
-        'png',
-        256,
-      ),
+      avatar_url: getDisplayAvatar(member, 'png', 256),
       color: this.getMemberColor(member),
       is_bot: 'bot' in member ? member.bot : member.user.bot,
     };

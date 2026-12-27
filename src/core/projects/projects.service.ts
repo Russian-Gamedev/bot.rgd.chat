@@ -1,7 +1,6 @@
 import {
   type EntityManager,
   type FilterQuery,
-  type Loaded,
   LockMode,
   raw,
   UniqueConstraintViolationException,
@@ -66,9 +65,27 @@ const PROJECT_POPULATE = [
 ] as const;
 const EDITOR_POPULATE = [...PROJECT_POPULATE, 'reviewEvents.revision'] as const;
 
-type PopulatedRevision = Loaded<
+/**
+ * Структурный срез ревизии для DTO: подходит и результату populate, и свежей
+ * ревизии с коллекциями, выставленными через set().
+ */
+type RevisionView = Pick<
   ProjectRevisionEntity,
-  'authors' | 'tagLinks.tag' | 'links' | 'attachments.upload' | 'bannerUpload'
+  | 'title'
+  | 'description'
+  | 'release_date'
+  | 'type'
+  | 'promo'
+  | 'hide_owner'
+  | 'status'
+  | 'version'
+  | 'published_at'
+  | 'updatedAt'
+  | 'bannerUpload'
+  | 'authors'
+  | 'tagLinks'
+  | 'links'
+  | 'attachments'
 >;
 
 @Injectable()
@@ -122,13 +139,10 @@ export class ProjectsService {
     });
     const counts = await this.likeCounts(projects);
     return {
-      items: projects.map((project) =>
-        this.listItem(
-          project,
-          project.publishedRevision as PopulatedRevision,
-          counts,
-        ),
-      ),
+      items: projects.flatMap((project) => {
+        const revision = project.publishedRevision;
+        return revision ? [this.listItem(project, revision, counts)] : [];
+      }),
       total,
       limit: query.limit,
       offset: query.offset,
@@ -151,7 +165,7 @@ export class ProjectsService {
       throw new NotFoundException('Project not found.');
     return this.details(
       project,
-      project.publishedRevision as PopulatedRevision,
+      project.publishedRevision,
       await this.likes.count({ project }),
     );
   }
@@ -190,7 +204,7 @@ export class ProjectsService {
         await this.applyChildren(em, ownerId, revision, dto);
         em.persist(project);
         await em.flush();
-        return this.editorDto(project, revision as PopulatedRevision, [], 0);
+        return this.editorDto(project, revision, [], 0);
       });
     } catch (error) {
       this.rethrowSlugConflict(error);
@@ -257,7 +271,7 @@ export class ProjectsService {
       );
     return this.editorDto(
       project,
-      revision as PopulatedRevision,
+      revision,
       events,
       await manager.count(ProjectLikeEntity, { project }),
     );
@@ -277,12 +291,12 @@ export class ProjectsService {
           await this.assertSlugAvailable(em, slug, project.id);
           project.slug = slug;
         }
-        let revision = project.workingRevision as PopulatedRevision | null;
+        let revision: ProjectRevisionEntity | null = project.workingRevision;
         if (!revision) {
           if (!project.publishedRevision) {
             throw new ConflictException('Project has no revision to edit.');
           }
-          const published = project.publishedRevision as PopulatedRevision;
+          const published = project.publishedRevision;
           revision = Object.assign(new ProjectRevisionEntity(), {
             project,
             version: published.version + 1,
@@ -294,9 +308,9 @@ export class ProjectsService {
             promo: published.promo,
             hide_owner: published.hide_owner,
             created_by: BigInt(ownerId),
-          }) as unknown as PopulatedRevision;
+          });
           project.revisions.add(revision);
-          project.workingRevision = revision;
+          em.assign(project, { workingRevision: revision });
           await this.cloneChildren(published, revision);
         }
         if (revision.status === ProjectRevisionStatus.Review) {
@@ -335,7 +349,7 @@ export class ProjectsService {
       });
       if (!project) throw new NotFoundException('Project not found.');
       this.assertOwner(project, ownerId, false);
-      const revision = project.workingRevision as PopulatedRevision | null;
+      const revision = project.workingRevision;
       if (!revision || revision.status !== ProjectRevisionStatus.Draft) {
         throw new ConflictException('Only a draft can be submitted.');
       }
@@ -403,7 +417,7 @@ export class ProjectsService {
 
   private listItem(
     project: ProjectEntity,
-    revision: PopulatedRevision,
+    revision: RevisionView,
     counts: Map<string, number>,
   ) {
     return {
@@ -425,7 +439,7 @@ export class ProjectsService {
 
   private details(
     project: ProjectEntity,
-    revision: PopulatedRevision,
+    revision: RevisionView,
     likes: number,
     exposeOwner = false,
   ) {
@@ -465,7 +479,7 @@ export class ProjectsService {
 
   private editorDto(
     project: ProjectEntity,
-    revision: PopulatedRevision,
+    revision: RevisionView,
     events: ProjectReviewEventEntity[],
     likes: number,
   ) {
@@ -488,7 +502,7 @@ export class ProjectsService {
     };
   }
 
-  private authorDtos(revision: PopulatedRevision) {
+  private authorDtos(revision: RevisionView) {
     return revision.authors
       .getItems()
       .sort((a, b) => a.position - b.position)
@@ -503,14 +517,14 @@ export class ProjectsService {
       );
   }
 
-  private publicTagDtos(revision: PopulatedRevision) {
+  private publicTagDtos(revision: RevisionView) {
     return revision.tagLinks.getItems().map(({ tag }) => ({
       slug: tag.slug,
       name: tag.name,
     }));
   }
 
-  private thumbnail(revision: PopulatedRevision) {
+  private thumbnail(revision: RevisionView) {
     const firstImage = revision.attachments
       .getItems()
       .sort((a, b) => a.position - b.position)
@@ -521,15 +535,13 @@ export class ProjectsService {
     );
   }
 
-  private attachmentDtos(revision: PopulatedRevision) {
+  private attachmentDtos(revision: RevisionView) {
     return revision.attachments
       .getItems()
       .sort((a, b) => a.position - b.position)
       .map(({ type, url, upload }) => ({
         type,
-        url: upload
-          ? this.storage.getPublicUrl(upload.object_key)
-          : (url as string),
+        url: upload ? this.storage.getPublicUrl(upload.object_key) : url,
         ...(upload ? { upload_id: upload.id } : {}),
       }));
   }
@@ -538,7 +550,7 @@ export class ProjectsService {
     return upload ? this.storage.getPublicUrl(upload.object_key) : null;
   }
 
-  private linkDtos(revision: PopulatedRevision) {
+  private linkDtos(revision: RevisionView) {
     return revision.links
       .getItems()
       .sort((a, b) => a.position - b.position)
@@ -627,7 +639,7 @@ export class ProjectsService {
   }
 
   private async cloneChildren(
-    source: PopulatedRevision,
+    source: RevisionView,
     target: ProjectRevisionEntity,
   ) {
     target.tagLinks.set(

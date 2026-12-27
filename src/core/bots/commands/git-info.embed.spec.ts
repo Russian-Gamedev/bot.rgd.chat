@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { type AppStartupContext } from '#common/app-lifecycle.service';
+import { type AppStartupContext } from '#common/app-lifecycle.records';
 import { type GitInfo } from '#common/git-info.service';
 
 import { buildGitInfoEmbed } from './git-info.embed';

@@ -1,6 +1,6 @@
 import { EmbedBuilder } from '@discordjs/builders';
 import { Injectable } from '@nestjs/common';
-import { GuildMember, InteractionContextType, MessageFlags } from 'discord.js';
+import { InteractionContextType, MessageFlags } from 'discord.js';
 import {
   Context,
   Options,
@@ -12,7 +12,7 @@ import { Emojis } from '#config/emojis';
 import { UserService } from '#core/users/users.service';
 import { InsufficientFundsException } from '#core/wallet/wallet.exception';
 import { WalletService } from '#core/wallet/wallet.service';
-import { formatCoins } from '#lib/utils';
+import { formatCoins, isGuildMember } from '#lib/utils';
 
 import { NicknameService } from '../nickname.service';
 
@@ -40,7 +40,9 @@ export class NicknameCommands {
     const guild = interaction.guild;
     if (!guild) return;
 
-    const target = dto.member ?? (interaction.member as GuildMember | null);
+    const target =
+      dto.member ??
+      (isGuildMember(interaction.member) ? interaction.member : null);
     if (!target) return;
 
     const userId = BigInt(target.id);

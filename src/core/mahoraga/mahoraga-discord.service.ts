@@ -42,10 +42,9 @@ export class MahoragaDiscordService {
     this.caseService.parseDiscordId(userId);
     this.caseService.parseDiscordId(guildId);
 
-    const enabled = await this.guildSettings.getSetting<boolean>(
+    const enabled = await this.guildSettings.getBoolean(
       guildId,
       GuildSettings.MahoragaEnabled,
-      false,
     );
     if (!enabled) {
       return { guildId, status: 'failed', detail: 'mahoraga disabled' };
@@ -259,10 +258,9 @@ export class MahoragaDiscordService {
     embed: EmbedBuilder,
     files: AttachmentBuilder[] = [],
   ): Promise<void> {
-    const logChannelId = await this.guildSettings.getSetting<string>(
+    const logChannelId = await this.guildSettings.getString(
       guildId,
       GuildSettings.MahoragaLogChannelId,
-      null,
     );
     if (!logChannelId) return;
 

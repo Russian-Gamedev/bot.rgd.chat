@@ -25,6 +25,7 @@ import {
   ValidatorConstraint,
   type ValidatorConstraintInterface,
 } from 'class-validator';
+import { isObject } from '#lib/utils';
 import {
   PROJECTS_CONTENT_TYPE_PATTERN,
   PROJECTS_MAX_UPLOAD_BYTES,
@@ -43,16 +44,11 @@ import {
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
-interface ProjectAuthorShape {
-  type: ProjectAuthorType;
-  discord_user_id?: string;
-  name?: string;
-}
 @ValidatorConstraint({ name: 'projectAuthorShape' })
 class ProjectAuthorShapeConstraint implements ValidatorConstraintInterface {
   validate(_value: unknown, args?: ValidationArguments) {
-    if (!args) return false;
-    const author = args.object as ProjectAuthorShape;
+    if (!args || !isObject(args.object)) return false;
+    const author = args.object;
     return author.type === ProjectAuthorType.Discord
       ? author.discord_user_id !== undefined && author.name === undefined
       : author.type === ProjectAuthorType.Text
@@ -63,16 +59,11 @@ class ProjectAuthorShapeConstraint implements ValidatorConstraintInterface {
     return 'discord authors require only discord_user_id; text authors require only name';
   }
 }
-interface ProjectAttachmentShape {
-  type: ProjectAttachmentType;
-  upload_id?: string;
-  url?: string;
-}
 @ValidatorConstraint({ name: 'projectAttachmentShape' })
 class ProjectAttachmentShapeConstraint implements ValidatorConstraintInterface {
   validate(_value: unknown, args?: ValidationArguments) {
-    if (!args) return false;
-    const attachment = args.object as ProjectAttachmentShape;
+    if (!args || !isObject(args.object)) return false;
+    const attachment = args.object;
     return attachment.type === ProjectAttachmentType.Image
       ? attachment.upload_id !== undefined && attachment.url === undefined
       : attachment.type === ProjectAttachmentType.ExternalVideo

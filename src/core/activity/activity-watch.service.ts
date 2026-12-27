@@ -13,7 +13,6 @@ import {
   PartialMessageReaction,
   PartialUser,
   User,
-  VoiceBasedChannel,
   type VoiceState,
 } from 'discord.js';
 import { Redis } from 'ioredis';
@@ -103,10 +102,9 @@ export class ActivityWatchService implements BeforeApplicationShutdown {
     const guilds = this.discord.guilds.cache.values();
     for (const guild of guilds) {
       const channels = await guild.channels.fetch();
-      const voiceChannels = channels.filter((ch) => ch?.isVoiceBased());
-
-      for (const channel of voiceChannels.values()) {
-        const members = (channel as VoiceBasedChannel).members;
+      for (const channel of channels.values()) {
+        if (!channel?.isVoiceBased()) continue;
+        const members = channel.members;
         if (members.size === 0) continue;
         const key = this.getVoiceActivityKey(guild.id);
         for (const member of members.values()) {

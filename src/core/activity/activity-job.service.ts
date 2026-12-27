@@ -186,17 +186,16 @@ export class ActivityJobService {
 
   private async calculateDailyActivity(guild: Guild): Promise<bigint[]> {
     const activeRole = await this.guildSettings.getActiveRole(guild.id);
-    const enabledAutoRole = await this.guildSettings.getSetting<boolean>(
+    const enabledAutoRole = await this.guildSettings.getBoolean(
       BigInt(guild.id),
       GuildSettings.ActiveAutoGiveRole,
-      false,
     );
-    const activeRoleThreshold = await this.guildSettings.getSetting<number>(
+    const activeRoleThreshold = await this.guildSettings.getNumber(
       BigInt(guild.id),
       GuildSettings.ActiveAutoGiveRoleThreshold,
       7,
     );
-    const activeRemoveThreshold = await this.guildSettings.getSetting<number>(
+    const activeRemoveThreshold = await this.guildSettings.getNumber(
       BigInt(guild.id),
       GuildSettings.ActiveAutoRemoveRoleThreshold,
       30,
@@ -312,9 +311,10 @@ export class ActivityJobService {
   }
 
   private async postActivitySummary(guild: Guild, period: ActivityPeriod) {
-    const postMessages = await this.guildSettings
-      .getSetting(BigInt(guild.id), GuildSettings.PostActivityMessages, false)
-      .then((value) => this.guildSettings.asBoolean(value));
+    const postMessages = await this.guildSettings.getBoolean(
+      BigInt(guild.id),
+      GuildSettings.PostActivityMessages,
+    );
 
     if (!postMessages) {
       this.logger.log(
@@ -337,7 +337,7 @@ export class ActivityJobService {
       return;
     }
 
-    const channelId = await this.guildSettings.getSetting<string>(
+    const channelId = await this.guildSettings.getString(
       BigInt(guild.id),
       GuildSettings.EventMessageChannel,
     );

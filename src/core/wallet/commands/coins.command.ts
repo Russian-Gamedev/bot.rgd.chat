@@ -74,8 +74,9 @@ function parseRequestButtons(customId: string): RequestButtonPayload | null {
   if (!found) return null;
 
   const [, action, requesterId, targetId, value] = found;
+  if (action !== 'accept' && action !== 'decline') return null;
   return {
-    action: action as 'accept' | 'decline',
+    action,
     requesterId,
     targetId,
     value: BigInt(value),

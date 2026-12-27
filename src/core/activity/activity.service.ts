@@ -87,18 +87,17 @@ export class ActivityService {
         user_id: normalizedUserId,
         guild_id: scopeGuildId,
       };
-      const increment = {
+      const counters = {
         message_score: messageScore,
         voice_seconds: voiceSeconds,
         reaction_count: reactionCount,
       };
 
-      await this.upsertActivity(
-        UserActivityDailyEntity,
+      await this.upsertDailyActivity(
         { ...where, date: activityDate },
-        increment,
+        counters,
       );
-      await this.upsertActivity(UserActivityTotalEntity, where, increment);
+      await this.upsertTotalActivity(where, counters);
     }
 
     member.lastActiveAt = at;
@@ -231,9 +230,9 @@ export class ActivityService {
         raw('coalesce(sum(t.reaction_count), 0)').as('reaction_count'),
       ])
       .where({ guild_id: null })
-      .execute('get');
+      .execute<ActivityTotalsRow | null>('get');
 
-    return toActivityTotals(row as UserActivityTotalEntity | null);
+    return toActivityTotals(row);
   }
 
   async getActiveUsersCountSince(start: string): Promise<number> {
@@ -241,11 +240,9 @@ export class ActivityService {
       .createQueryBuilder('a')
       .select([raw('count(distinct a.user_id)').as('active_users')])
       .where({ guild_id: null, date: { $gte: start } })
-      .execute('get');
+      .execute<{ active_users?: number | string } | null>('get');
 
-    return Number(
-      (row as { active_users?: number | string } | null)?.active_users ?? 0,
-    );
+    return Number(row?.active_users ?? 0);
   }
 
   async increaseMemberStreak(member: MemberProfileEntity): Promise<void> {
@@ -260,7 +257,7 @@ export class ActivityService {
     await this.em.nativeUpdate(
       MemberProfileEntity,
       {
-        user_id: { $nin: activeUserIds as unknown as number[] },
+        user_id: { $nin: activeUserIds },
         guild_id: BigInt(guildId),
       },
       {
@@ -276,7 +273,7 @@ export class ActivityService {
       await this.em.nativeUpdate(
         UserProfileEntity,
         {
-          user_id: { $nin: uniqueActiveUserIds as unknown as number[] },
+          user_id: { $nin: uniqueActiveUserIds },
         },
         {
           activeStreak: 0,
@@ -307,48 +304,51 @@ export class ActivityService {
     });
   }
 
-  private async tryInsert(
-    entity: typeof UserActivityDailyEntity | typeof UserActivityTotalEntity,
-    where: Record<string, unknown>,
-    data: Record<string, unknown>,
-    increment: Record<string, unknown>,
+  private async upsertDailyActivity(
+    where: { user_id: bigint; guild_id: bigint | null; date: string },
+    counters: ActivityCounters,
   ): Promise<void> {
-    try {
-      await this.em.insert(
-        entity as typeof UserActivityDailyEntity,
-        {
-          ...where,
-          ...data,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        } as UserActivityDailyEntity,
-      );
-    } catch (error) {
-      if (error instanceof UniqueConstraintViolationException) {
-        await this.em.nativeUpdate(
-          entity as typeof UserActivityDailyEntity,
-          where,
-          increment,
-        );
-      } else {
-        throw error;
-      }
-    }
-  }
-
-  private async upsertActivity(
-    entity: typeof UserActivityDailyEntity | typeof UserActivityTotalEntity,
-    where: Record<string, unknown>,
-    data: Record<string, unknown>,
-  ): Promise<void> {
-    const increment = buildIncrement(data, INCREMENT_FIELDS);
+    const increment = counterIncrement(counters);
     const affected = await this.em.nativeUpdate(
-      entity as typeof UserActivityDailyEntity,
+      UserActivityDailyEntity,
       where,
       increment,
     );
-    if (affected === 0) {
-      await this.tryInsert(entity, where, data, increment);
+    if (affected > 0) return;
+    try {
+      await this.em.insert(UserActivityDailyEntity, {
+        ...where,
+        ...counters,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    } catch (error) {
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+      await this.em.nativeUpdate(UserActivityDailyEntity, where, increment);
+    }
+  }
+
+  private async upsertTotalActivity(
+    where: { user_id: bigint; guild_id: bigint | null },
+    counters: ActivityCounters,
+  ): Promise<void> {
+    const increment = counterIncrement(counters);
+    const affected = await this.em.nativeUpdate(
+      UserActivityTotalEntity,
+      where,
+      increment,
+    );
+    if (affected > 0) return;
+    try {
+      await this.em.insert(UserActivityTotalEntity, {
+        ...where,
+        ...counters,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    } catch (error) {
+      if (!(error instanceof UniqueConstraintViolationException)) throw error;
+      await this.em.nativeUpdate(UserActivityTotalEntity, where, increment);
     }
   }
 
@@ -423,31 +423,30 @@ function toActivityDay(row: {
   };
 }
 
-function toActivityTotals(
-  totals: UserActivityTotalEntity | null,
-): ActivityTotalsDto {
+type ActivityCounters = {
+  message_score: number;
+  voice_seconds: number;
+  reaction_count: number;
+};
+
+function counterIncrement(counters: ActivityCounters) {
+  return {
+    message_score: raw('message_score + ?', [counters.message_score]),
+    voice_seconds: raw('voice_seconds + ?', [counters.voice_seconds]),
+    reaction_count: raw('reaction_count + ?', [counters.reaction_count]),
+  };
+}
+
+type ActivityTotalsRow = {
+  message_score: number | bigint | string;
+  voice_seconds: number | bigint | string;
+  reaction_count: number | bigint | string;
+};
+
+function toActivityTotals(totals: ActivityTotalsRow | null): ActivityTotalsDto {
   return {
     messageScore: totals ? toNumber(totals.message_score) : 0,
     voiceSeconds: totals ? toNumber(totals.voice_seconds) : 0,
     reactionCount: totals ? toNumber(totals.reaction_count) : 0,
   };
-}
-
-const INCREMENT_FIELDS = [
-  'message_score',
-  'voice_seconds',
-  'reaction_count',
-] as const;
-
-function buildIncrement(
-  data: Record<string, unknown>,
-  incrementFields: readonly string[],
-): Record<string, unknown> {
-  const increment: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(data)) {
-    increment[key] = incrementFields.includes(key)
-      ? raw(`${key} + ?`, [value])
-      : value;
-  }
-  return increment;
 }

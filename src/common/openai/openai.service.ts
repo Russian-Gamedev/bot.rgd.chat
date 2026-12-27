@@ -18,10 +18,10 @@ export class OpenAiService {
   ): Promise<ChatCompletion> {
     const res = await this.openai.chat.completions.create({
       ...params,
-      stream: false,
+      stream: false as const,
     });
 
-    return res as ChatCompletion;
+    return res;
   }
 
   async generateChatCompletionStream(
@@ -29,10 +29,10 @@ export class OpenAiService {
   ): Promise<Stream<ChatCompletionChunk>> {
     const res = await this.openai.chat.completions.create({
       ...params,
-      stream: true,
+      stream: true as const,
     });
 
-    return res as Stream<ChatCompletionChunk>;
+    return res;
   }
 
   async generateEmbedding(

@@ -13,7 +13,6 @@ import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import { EnvironmentVariables } from '#config/env';
 import { DiscordAuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
-import { AuthProfile } from './auth.type';
 import { getAuthCookieName, getAuthCookieOptions } from './auth-cookie';
 import { DiscordTokenDto } from './dto/discord-token.dto';
 
@@ -45,7 +44,7 @@ export class AuthController {
     const redirectUri = this.configService.getOrThrow<string>('BASE_URL');
 
     ///@ts-expect-error -- req.user is added by passport
-    const access_token = await this.authService.logIn(req.user as AuthProfile);
+    const access_token = await this.authService.logIn(req.user);
     res.cookie(
       getAuthCookieName(this.configService),
       access_token.access_token,

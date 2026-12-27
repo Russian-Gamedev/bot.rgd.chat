@@ -147,10 +147,9 @@ export class MahoragaService {
     guildId: string,
   ): Promise<void> {
     try {
-      const messageId = await this.guildSettings.getSetting<string>(
+      const messageId = await this.guildSettings.getString(
         guildId,
         GuildSettings.MahoragaHoneypotMessageId,
-        null,
       );
       if (!messageId) return;
 

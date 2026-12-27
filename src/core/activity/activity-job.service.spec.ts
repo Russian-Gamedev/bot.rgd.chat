@@ -57,15 +57,17 @@ function createService(
   } as unknown as GuildEventService;
   const guildSettings = {
     asBoolean: mock((value) => value === true || value === 'true'),
-    getSetting: mock(async (_guildId, key, defaultValue) => {
-      if (key === 'post_activity_messages') {
-        return options.postMessages ?? defaultValue;
-      }
-      if (key === 'event_message_channel') {
-        return options.channelId;
-      }
-      return defaultValue;
-    }),
+    getBoolean: mock(async (_guildId: unknown, key: string) =>
+      key === 'post_activity_messages'
+        ? (options.postMessages ?? false)
+        : false,
+    ),
+    getNumber: mock(
+      async (_guildId: unknown, _key: string, fallback: number) => fallback,
+    ),
+    getString: mock(async (_guildId: unknown, key: string) =>
+      key === 'event_message_channel' ? (options.channelId ?? null) : null,
+    ),
   } as unknown as GuildSettingsService;
   const guild = {
     channels: {

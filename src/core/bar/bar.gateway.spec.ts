@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
+import type { IncomingMessage } from 'node:http';
 
 import type { MetricsService } from '#common/metrics/metrics.service';
 import { BarGateway } from './bar.gateway';
@@ -21,7 +22,7 @@ function createRawSocket() {
       sent.push(message);
     }),
     close: mock(() => undefined),
-    on: mock(
+    addEventListener: mock(
       (
         event: 'message',
         listener: (data: unknown, isBinary?: boolean) => void,
@@ -33,7 +34,8 @@ function createRawSocket() {
     ),
     emitMessage(data: unknown, isBinary = false) {
       if (!messageListener) throw new Error('message listener is not bound');
-      messageListener(data, isBinary);
+      // addEventListener-листенер получает MessageEvent-подобный объект
+      messageListener({ data, isBinary });
     },
   };
 }
@@ -64,7 +66,8 @@ async function connect(
     socket as unknown as Bun.WebSocket,
     {
       headers: {},
-    } as Request,
+      socket: { remoteAddress: '127.0.0.1' },
+    } as unknown as IncomingMessage,
   );
 }
 

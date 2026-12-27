@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import {
   type BeforeApplicationShutdown,
   Logger,
@@ -8,8 +9,9 @@ import {
   OnGatewayDisconnect,
   WebSocketGateway,
 } from '@nestjs/websockets';
+
 import { MetricsService } from '#common/metrics/metrics.service';
-import { isObject } from '#lib/utils';
+import { cast, isObject } from '#lib/utils';
 import {
   ErrorPayload,
   JsonValue,
@@ -56,15 +58,10 @@ export class BarGateway
     barWatcher.barGateway = this;
   }
 
-  async handleConnection(client: Bun.WebSocket, req: Request) {
+  async handleConnection(client: Bun.WebSocket, req: IncomingMessage) {
     const socket = new Socket(client);
-    const requestWithSocket = req as Request & {
-      socket?: { remoteAddress?: string };
-    };
     const ip =
-      req?.headers?.['x-forwarded-for'] ??
-      requestWithSocket.socket?.remoteAddress ??
-      'unknown';
+      req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? 'unknown';
     this.logger.log(`Client[${socket.id}] connected ${ip}`);
 
     const initialData = await this.barWatcher
@@ -121,10 +118,7 @@ export class BarGateway
 
     for (const socket of clients) {
       try {
-        const rawSocket = socket.rawSocket as Bun.WebSocket & {
-          close?: (code?: number, reason?: string) => void;
-        };
-        rawSocket.close?.(1001, 'Server shutdown');
+        socket.rawSocket.close(1001, 'Server shutdown');
       } catch (error) {
         this.logger.warn(
           `Failed to close Client[${socket.id}] during shutdown: ${String(error)}`,
@@ -154,15 +148,8 @@ export class BarGateway
   }
 
   private bindClientMessages(socket: Socket) {
-    const rawSocket = socket.rawSocket as Bun.WebSocket & {
-      on?: (
-        event: 'message',
-        listener: (data: unknown, isBinary?: boolean) => void,
-      ) => void;
-    };
-
-    rawSocket.on?.('message', (data) => {
-      this.handleClientMessage(socket, data);
+    socket.rawSocket.addEventListener('message', (event) => {
+      this.handleClientMessage(socket, event.data);
     });
   }
 
@@ -255,7 +242,7 @@ export class BarGateway
       return;
     }
 
-    this.relay(socket, message.data as JsonValue);
+    this.relay(socket, cast<JsonValue>(message.data));
     this.metrics?.recordBarEvent('relay', 'success');
   }
 

@@ -2,6 +2,7 @@ export * from './basic';
 export * from './coins';
 export * from './crypto';
 export * from './discord';
+export * from './dto';
 export * from './embed';
 export * from './error';
 export * from './number';

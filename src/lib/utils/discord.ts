@@ -2,6 +2,7 @@ import {
   BaseImageURLOptions,
   GuildMember,
   Message,
+  PartialUser,
   parseEmoji,
   User,
 } from 'discord.js';
@@ -11,6 +12,11 @@ import { DISCORD_CDN } from '#config/constants';
 /** Checks whether a string looks like a Discord snowflake ID. */
 export function isDiscordId(value: string): boolean {
   return /^\d{17,21}$/.test(value);
+}
+
+/** Checks that the value is a real GuildMember, not a raw API member or partial user. */
+export function isGuildMember(value: unknown): value is GuildMember {
+  return value instanceof GuildMember;
 }
 
 export interface DiscordMessageLink {
@@ -69,7 +75,7 @@ export function replaceImageExtension(url: string, extension: string): string {
 
 /** Returns a user's custom avatar URL, falling back to the default avatar. */
 export function getDisplayAvatar(
-  user: User | GuildMember,
+  user: User | GuildMember | PartialUser,
   extension: BaseImageURLOptions['extension'] = 'webp',
   size: BaseImageURLOptions['size'] = 1024,
 ) {

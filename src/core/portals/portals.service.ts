@@ -6,6 +6,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   type Attachment,
   Channel,
+  ChannelType,
   Client,
   type Embed,
   Message,
@@ -45,6 +46,17 @@ interface CachedPortalData {
   targetChannelId: string;
 }
 
+/** Порталы работают только в текстовых каналах сервера. */
+function guildChannel(channel: Channel): TextChannel | NewsChannel {
+  if (
+    channel.type !== ChannelType.GuildText &&
+    channel.type !== ChannelType.GuildAnnouncement
+  ) {
+    throw new Error('Portal channels must be guild text channels.');
+  }
+  return channel;
+}
+
 @Injectable()
 export class PortalsService {
   private readonly logger = new Logger(PortalsService.name);
@@ -65,8 +77,8 @@ export class PortalsService {
     channelB: Channel,
     creatorId: bigint,
   ): Promise<PortalEntity> {
-    const guildChannelA = channelA as TextChannel | NewsChannel;
-    const guildChannelB = channelB as TextChannel | NewsChannel;
+    const guildChannelA = guildChannel(channelA);
+    const guildChannelB = guildChannel(channelB);
 
     const [webhookA, webhookB] = await Promise.all([
       guildChannelA.createWebhook({ name: 'RGD Portal' }),
@@ -154,7 +166,7 @@ export class PortalsService {
   async listBlacklist(): Promise<bigint[]> {
     const cached = await this.redis.get(BLACKLIST_CACHE_KEY);
     if (cached) {
-      const ids = JSON.parse(cached) as string[];
+      const ids: string[] = JSON.parse(cached);
       return ids.map((id) => BigInt(id));
     }
 
@@ -174,7 +186,7 @@ export class PortalsService {
   async isBlacklisted(userId: bigint): Promise<boolean> {
     const cached = await this.redis.get(BLACKLIST_CACHE_KEY);
     if (cached) {
-      const ids = JSON.parse(cached) as string[];
+      const ids: string[] = JSON.parse(cached);
       return ids.includes(userId.toString());
     }
 
@@ -188,7 +200,7 @@ export class PortalsService {
     const cacheKey = `${PORTAL_CACHE_KEY_PREFIX}${channelId}`;
     const cached = await this.redis.get(cacheKey);
     if (cached) {
-      const parsed = JSON.parse(cached) as CachedPortalData;
+      const parsed: CachedPortalData = JSON.parse(cached);
       if (parsed.targetGuildId && parsed.targetChannelId) {
         this.logger.debug(`Cache hit for channel ${channelId}`);
         return parsed;
@@ -537,7 +549,6 @@ export class PortalsService {
       this.logger.warn(`Invalid message mapping for ${ref.messageId}: ${raw}`);
     }
 
-    const resolvedChannel = message.channel as string | { id?: string };
     const guildId =
       ref.guildId ??
       message.guildId ??
@@ -545,13 +556,7 @@ export class PortalsService {
       (typeof message.guild === 'string' ? message.guild : null) ??
       null;
 
-    const channelId =
-      ref.channelId ??
-      message.channelId ??
-      (typeof resolvedChannel === 'string'
-        ? resolvedChannel
-        : resolvedChannel?.id) ??
-      null;
+    const channelId = ref.channelId ?? message.channelId ?? null;
 
     if (!guildId || !channelId) {
       this.logger.warn(

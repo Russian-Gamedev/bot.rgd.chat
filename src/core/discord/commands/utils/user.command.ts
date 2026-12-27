@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { GuildMember, Message, User } from 'discord.js';
+import { Message } from 'discord.js';
 import {
   Context,
   MessageCommand,
@@ -10,7 +10,7 @@ import {
   type UserCommandContext,
 } from 'necord';
 
-import { cast, getDisplayAvatar } from '#lib/utils';
+import { getDisplayAvatar, isGuildMember } from '#lib/utils';
 
 import { MemberDto } from './user.dto';
 
@@ -31,9 +31,11 @@ export class UserUtilsCommand {
     @Context() [interaction]: UserCommandContext,
     @Options() dto: MemberDto,
   ) {
-    const target = cast<GuildMember | User>(
-      dto.member ?? interaction.member ?? interaction.user,
-    );
+    const target =
+      dto.member ??
+      (isGuildMember(interaction.member)
+        ? interaction.member
+        : interaction.user);
 
     return interaction.reply({
       content: getDisplayAvatar(target, dto.extension),

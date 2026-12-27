@@ -3,8 +3,12 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 
 import type { DiscordID } from '#root/lib/types';
 
-import { MiniGame } from './entities/mini-game-round.entity';
-import type { RouletteColor } from './games/roulette/roulette.types';
+import { isMiniGame, MiniGame } from './entities/mini-game-round.entity';
+import {
+  ROULETTE_COLORS,
+  type RouletteColor,
+} from './games/roulette/roulette.types';
+
 import { MAX_BET, MIN_BET } from './mini-games.constants';
 
 const BUTTON_PREFIX = 'minigame';
@@ -14,6 +18,18 @@ const ROULETTE_CUSTOM_ID_PATTERN =
   /^minigame\/roulette\/(red|black|green)\/(again|double|half)\/(\d+)\/(\d+)$/;
 
 export type RoundButtonAction = 'again' | 'double' | 'half';
+
+const ROUND_ACTIONS = ['again', 'double', 'half'] as const;
+const ROUND_ACTION_VALUES = new Set<string>(ROUND_ACTIONS);
+const ROULETTE_COLOR_VALUES = new Set<string>(ROULETTE_COLORS);
+
+function isRoundAction(value: string): value is RoundButtonAction {
+  return ROUND_ACTION_VALUES.has(value);
+}
+
+function isRouletteColor(value: string): value is RouletteColor {
+  return ROULETTE_COLOR_VALUES.has(value);
+}
 
 export interface RoundButtonPayload {
   game: MiniGame;
@@ -93,10 +109,10 @@ export function parseRoundButtons(customId: string): RoundButtonPayload | null {
   const plain = CUSTOM_ID_PATTERN.exec(customId);
   if (plain) {
     const [, game, action, userId, bet] = plain;
-    if (!Object.values(MiniGame).includes(game as MiniGame)) return null;
+    if (!isMiniGame(game) || !isRoundAction(action)) return null;
     return {
-      game: game as MiniGame,
-      action: action as RoundButtonAction,
+      game,
+      action,
       userId,
       bet: BigInt(bet),
     };
@@ -105,12 +121,13 @@ export function parseRoundButtons(customId: string): RoundButtonPayload | null {
   const roulette = ROULETTE_CUSTOM_ID_PATTERN.exec(customId);
   if (roulette) {
     const [, pick, action, userId, bet] = roulette;
+    if (!isRoundAction(action) || !isRouletteColor(pick)) return null;
     return {
       game: MiniGame.ROULETTE,
-      action: action as RoundButtonAction,
+      action,
       userId,
       bet: BigInt(bet),
-      pick: pick as RouletteColor,
+      pick,
     };
   }
 

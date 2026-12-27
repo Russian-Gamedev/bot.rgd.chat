@@ -21,16 +21,18 @@ export class ProjectTagsService {
   async popular(
     limit = 15,
   ): Promise<{ slug: string; name: string; count: number }[]> {
-    const rows = (await this.tags.getEntityManager().execute(
-      `select t.slug as slug, t.name as name, count(*)::int as count
-       from project_revision_tags prt
-       join project_tags t on t.id = prt.tag_id
-       group by t.slug, t.name
-       order by count desc, t.name asc
-       limit ?`,
-      [limit],
-      'all',
-    )) as { slug: string; name: string; count: number }[];
+    const rows = await this.tags
+      .getEntityManager()
+      .execute<{ slug: string; name: string; count: number }[]>(
+        `select t.slug as slug, t.name as name, count(*)::int as count
+         from project_revision_tags prt
+         join project_tags t on t.id = prt.tag_id
+         group by t.slug, t.name
+         order by count desc, t.name asc
+         limit ?`,
+        [limit],
+        'all',
+      );
     return rows.map((row) => ({
       slug: row.slug,
       name: row.name,
@@ -60,7 +62,10 @@ export class ProjectTagsService {
       slug: { $in: values.map(({ slug }) => slug) },
     });
     const bySlug = new Map(stored.map((tag) => [tag.slug, tag]));
-    return values.map(({ slug }) => bySlug.get(slug) as ProjectTagEntity);
+    return values.flatMap(({ slug }) => {
+      const tag = bySlug.get(slug);
+      return tag ? [tag] : [];
+    });
   }
 }
 
@@ -86,7 +91,7 @@ function createTagSlug(name: string): string {
 function tagHash(value: string): string {
   let hash = 2166136261;
   for (const character of value) {
-    hash ^= character.codePointAt(0) as number;
+    hash ^= character.codePointAt(0) ?? 0;
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(36);

@@ -28,7 +28,7 @@
         "noTemplateCurlyInString": "off"
       },
       "nursery": {
-        "noUnsafeTypeAssertion": "warn"
+        "noUnsafeTypeAssertion": "error"
       }
     }
   },

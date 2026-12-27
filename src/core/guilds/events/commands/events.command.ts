@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  InteractionContextType,
-  MessageFlags,
-  SendableChannels,
-} from 'discord.js';
+import { InteractionContextType, MessageFlags } from 'discord.js';
 import {
   Context,
   createCommandGroupDecorator,
@@ -15,7 +11,7 @@ import {
 import { GuildEventsParameters } from '#config/guilds';
 import { UserService } from '#core/users/users.service';
 import { WalletService } from '#core/wallet/wallet.service';
-import { cast, formatCoins } from '#lib/utils';
+import { formatCoins } from '#lib/utils';
 
 import { GUILD_EVENT_COST } from '../guild-events.constants';
 import {
@@ -65,7 +61,14 @@ export class GuildEventsCommands {
       return;
     }
     if (silent) {
-      await cast<SendableChannels>(interaction.channel).send(event);
+      if (!interaction.channel?.isSendable()) {
+        await interaction.reply({
+          content: 'Не нашёл канал для запуска события.',
+          flags: MessageFlags.Ephemeral,
+        });
+        return;
+      }
+      await interaction.channel.send(event);
       await interaction.reply({
         content: 'Event triggered silently.',
         flags: MessageFlags.Ephemeral,

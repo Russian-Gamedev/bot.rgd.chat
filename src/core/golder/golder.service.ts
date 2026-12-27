@@ -202,14 +202,14 @@ export class GolderService {
   }
 
   async suggestTags(prefix: string): Promise<string[]> {
-    const rows = (await this.entityManager.execute(
+    const rows = await this.entityManager.execute<{ tag: string }[]>(
       `select distinct t.tag
        from golder_media, jsonb_array_elements_text(tags) as t(tag)
        where status = 'ready' and t.tag ilike ?
        order by t.tag
        limit ?`,
       [`${prefix}%`, GOLDER_TAG_SUGGESTION_LIMIT],
-    )) as { tag: string }[];
+    );
     return rows.map((row) => row.tag);
   }
 

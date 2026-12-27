@@ -18,7 +18,12 @@ import { NicknameService } from '#core/nickname/nickname.service';
 import { UserService } from '#core/users/users.service';
 import { InsufficientFundsException } from '#core/wallet/wallet.exception';
 import { WalletService } from '#core/wallet/wallet.service';
-import { formatCoins, getErrorMessage, hideEmbedLink } from '#lib/utils';
+import {
+  formatCoins,
+  getErrorMessage,
+  hideEmbedLink,
+  isGuildMember,
+} from '#lib/utils';
 
 import { RenameUserDto } from './rename.dto';
 
@@ -52,16 +57,20 @@ export class RenameCommands {
     const target = dto.member;
     const new_name = dto.new_name;
 
+    if (!isGuildMember(interaction.member)) {
+      await interaction.reply({
+        content: 'Команда доступна только на сервере.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    const member = interaction.member;
+
     const {
       error,
       message,
       attachments = [],
-    } = await this.renameUser(
-      interaction.member as GuildMember,
-      target,
-      new_name,
-      dto.lock,
-    );
+    } = await this.renameUser(member, target, new_name, dto.lock);
 
     const attach = hideEmbedLink(attachments?.join('\n'));
 
@@ -118,7 +127,7 @@ export class RenameCommands {
       throw new Error('Guild not found');
     }
 
-    const activeRoleId = await this.guildSettingsService.getSetting<string>(
+    const activeRoleId = await this.guildSettingsService.getString(
       BigInt(guild.id),
       GuildSettings.ActiveRoleId,
     );

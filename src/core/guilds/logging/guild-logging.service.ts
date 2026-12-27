@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Client, EmbedBuilder, SendableChannels } from 'discord.js';
-
+import { Client, EmbedBuilder, type SendableChannels } from 'discord.js';
 import { GuildSettings } from '#config/guilds';
 import type { DiscordID } from '#root/lib/types';
 
@@ -16,10 +15,9 @@ export class GuildLoggingService {
   ) {}
 
   async getLogChannel(guildId: DiscordID): Promise<SendableChannels | null> {
-    const channelId = await this.guildSettingsService.getSetting<string>(
+    const channelId = await this.guildSettingsService.getString(
       guildId,
       GuildSettings.AuditLogChannel,
-      null,
     );
     if (!channelId) return null;
 
@@ -31,7 +29,7 @@ export class GuildLoggingService {
     const channel = await guild.channels.fetch(channelId).catch(() => null);
     if (!channel?.isSendable()) return null;
 
-    return channel as SendableChannels;
+    return channel;
   }
 
   /// Sends only the embed and never throws: logging must not break the flow it observes.

@@ -26,7 +26,7 @@ export class SetGuildSettingsCommand {
     const { key, value } = dto;
 
     const validSettingKey = Object.values(GuildSettings).some(
-      (setting) => setting === (key as GuildSettings),
+      (setting) => setting === key,
     );
     if (!validSettingKey) {
       return await interaction.reply({

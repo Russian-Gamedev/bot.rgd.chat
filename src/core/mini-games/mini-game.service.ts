@@ -6,6 +6,7 @@ import { WalletService } from '#core/wallet/wallet.service';
 import type { DiscordID } from '#root/lib/types';
 
 import {
+  isMiniGame,
   MiniGame,
   MiniGameRoundEntity,
 } from './entities/mini-game-round.entity';
@@ -132,19 +133,23 @@ export class MiniGameService {
       .groupBy('game')
       .execute<StatsRawRow[]>('all');
 
-    return rows.map((row) => {
-      const totalBet = BigInt(row.total_bet);
-      const totalPayout = BigInt(row.total_payout);
-      return {
-        game: row.game as MiniGame,
-        rounds: Number(row.rounds),
-        wins: Number(row.wins),
-        totalBet,
-        totalPayout,
-        biggestWin: BigInt(row.biggest_win),
-        net: totalPayout - totalBet,
-      };
-    });
+    return rows
+      .filter((row): row is StatsRawRow & { game: MiniGame } =>
+        isMiniGame(row.game),
+      )
+      .map((row) => {
+        const totalBet = BigInt(row.total_bet);
+        const totalPayout = BigInt(row.total_payout);
+        return {
+          game: row.game,
+          rounds: Number(row.rounds),
+          wins: Number(row.wins),
+          totalBet,
+          totalPayout,
+          biggestWin: BigInt(row.biggest_win),
+          net: totalPayout - totalBet,
+        };
+      });
   }
 
   /** The single round with the highest payout in the filter scope. */

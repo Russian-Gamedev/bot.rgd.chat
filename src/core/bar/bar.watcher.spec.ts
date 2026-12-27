@@ -129,7 +129,7 @@ describe('BarWatcher', () => {
         expect(key).toBe(GuildSettings.BarEnabled);
         return enabledGuilds;
       }),
-      getSetting: mock(async () => null),
+      getString: mock(async () => null),
     } as unknown as GuildSettingsService;
     const discord = {
       guilds: {
@@ -182,7 +182,7 @@ describe('BarWatcher', () => {
     );
     const guildSettings = {
       getGuildsWithEnabledFeature: mock(async () => [GUILD_ID]),
-      getSetting: mock(async (guildId: bigint, key: GuildSettings) => {
+      getString: mock(async (guildId: bigint, key: GuildSettings) => {
         expect(guildId).toBe(BigInt(GUILD_ID));
         expect(key).toBe(GuildSettings.ActiveRoleId);
         return ACTIVE_ROLE_ID;
@@ -237,7 +237,7 @@ describe('BarWatcher', () => {
     );
     const guildSettings = {
       getGuildsWithEnabledFeature: mock(async () => [GUILD_ID]),
-      getSetting: mock(async () => ACTIVE_ROLE_ID),
+      getString: mock(async () => ACTIVE_ROLE_ID),
     } as unknown as GuildSettingsService;
     const discord = {
       guilds: {
@@ -303,7 +303,7 @@ describe('BarWatcher', () => {
     );
     const guildSettings = {
       getGuildsWithEnabledFeature: mock(async () => [GUILD_ID]),
-      getSetting: mock(async () => null),
+      getString: mock(async () => null),
     } as unknown as GuildSettingsService;
     const discord = {
       guilds: {
@@ -386,7 +386,7 @@ describe('BarWatcher', () => {
     );
     const guildSettings = {
       getGuildsWithEnabledFeature: mock(async () => [GUILD_ID]),
-      getSetting: mock(async () => ACTIVE_ROLE_ID),
+      getString: mock(async () => ACTIVE_ROLE_ID),
     } as unknown as GuildSettingsService;
     const discord = {
       guilds: {
@@ -454,7 +454,7 @@ describe('BarWatcher', () => {
     );
     const guildSettings = {
       getGuildsWithEnabledFeature: mock(async () => [GUILD_ID]),
-      getSetting: mock(async () => null),
+      getString: mock(async () => null),
     } as unknown as GuildSettingsService;
     const discord = {
       guilds: {
@@ -503,7 +503,7 @@ describe('BarWatcher', () => {
         await refreshStarted;
         return [GUILD_ID];
       }),
-      getSetting: mock(async () => null),
+      getString: mock(async () => null),
     } as unknown as GuildSettingsService;
     const discord = {
       guilds: {

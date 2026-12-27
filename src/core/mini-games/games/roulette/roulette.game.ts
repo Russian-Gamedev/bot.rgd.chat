@@ -37,9 +37,9 @@ import {
 import type { MemberProfileEntity } from '#core/users/entities/member-profile.entity';
 import { UserService } from '#core/users/users.service';
 import { InsufficientFundsException } from '#core/wallet/wallet.exception';
-import { cast, formatCoins } from '#lib/utils';
+import { formatCoins } from '#lib/utils';
 import type { DiscordID } from '#root/lib/types';
-import type { RouletteColor } from './roulette.types';
+import { ROULETTE_COLORS, type RouletteColor } from './roulette.types';
 import {
   pocketColor,
   ROULETTE_EMOJI,
@@ -69,7 +69,7 @@ class RouletteGameDto {
     name: 'color',
     description: 'Цвет ставки',
     required: true,
-    choices: (Object.keys(ROULETTE_LABELS) as RouletteColor[]).map((color) => ({
+    choices: ROULETTE_COLORS.map((color) => ({
       name: `${ROULETTE_EMOJI[color]} ${ROULETTE_LABELS[color]} — ×${ROULETTE_PAYOUTS[color]}`,
       value: color,
     })),
@@ -242,7 +242,10 @@ export class RouletteGame {
       spin,
     );
 
-    const rolledColor = cast<RouletteColor>(rolled);
+    if (!rolled) {
+      throw new Error('Roulette spin did not resolve a color.');
+    }
+    const rolledColor = rolled;
 
     const outcome = result.won
       ? `🎲 Выпало ${ROULETTE_EMOJI[rolledColor]} **${ROULETTE_LABELS[rolledColor]}** — вы выиграли ${formatCoins(result.payout)} монет! 🎉`

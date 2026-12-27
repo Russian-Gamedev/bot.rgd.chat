@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Allow, IsString } from 'class-validator';
 import OpenAI from 'openai';
-import { truncateText } from '#lib/utils';
+import { isObject, parseDto, truncateText } from '#lib/utils';
 
 import { splitTranscript } from './message-transcript';
 import {
@@ -118,30 +119,41 @@ export function parseSummaryResult(text: string): SummaryResult {
     throw new Error('LLM returned invalid JSON', { cause: error });
   }
 
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+  if (!isObject(data)) {
     throw new Error('LLM response must be a JSON object');
   }
 
-  const obj = data as Record<string, unknown>;
-  if (typeof obj.summary !== 'string' || !obj.summary.trim()) {
+  const dto = parseDto(SummaryResponseDto, data);
+  if (!dto?.summary.trim()) {
     throw new Error('LLM response is missing summary');
   }
 
-  const summary = formatSummary(obj.summary.trim());
+  const summary = formatSummary(dto.summary.trim());
 
   return {
     summary: truncateText(summary, SUMMARY_MAX_SUMMARY_CHARS),
     topics: normalizeStringArray(
-      obj.topics,
+      dto.topics,
       SUMMARY_MAX_TOPICS,
       SUMMARY_MAX_TOPIC_CHARS,
     ),
     decisions: normalizeStringArray(
-      obj.decisions,
+      dto.decisions,
       SUMMARY_MAX_DECISIONS,
       SUMMARY_MAX_DECISION_CHARS,
     ),
   };
+}
+
+class SummaryResponseDto {
+  @IsString()
+  summary: string;
+
+  @Allow()
+  topics?: unknown;
+
+  @Allow()
+  decisions?: unknown;
 }
 
 /** Keeps model paragraphs readable, splitting a long single paragraph. */

@@ -167,9 +167,20 @@ describe('MahoragaService', () => {
       }),
     } as unknown as Redis;
     const guildSettings = {
-      getSetting: mock(async (_guildId, key, defaultValue) => {
-        return settings[key as GuildSettings] ?? defaultValue;
+      getString: mock(async (_guildId: unknown, key: GuildSettings) => {
+        const value = settings[key as GuildSettings];
+        return typeof value === 'string' ? value : null;
       }),
+      getBoolean: mock(
+        async (_guildId: unknown, key: GuildSettings) =>
+          settings[key as GuildSettings] === true,
+      ),
+      getNumber: mock(
+        async (_guildId: unknown, key: GuildSettings, fallback: number) => {
+          const value = settings[key as GuildSettings];
+          return typeof value === 'number' ? value : fallback;
+        },
+      ),
     } as unknown as GuildSettingsService;
     const discord = {
       guilds: {

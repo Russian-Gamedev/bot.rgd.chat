@@ -1,8 +1,7 @@
 import { EntityRepository } from '@mikro-orm/core';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { Injectable } from '@nestjs/common';
-import { Client, SendableChannels } from 'discord.js';
-
+import { Client, type SendableChannels } from 'discord.js';
 import { GuildSettings } from '#config/guilds';
 import type { DiscordID } from '#root/lib/types';
 
@@ -18,28 +17,39 @@ export class GuildSettingsService {
     private readonly discord: Client,
   ) {}
 
-  async getSetting<T>(
+  async getString(
     guildId: DiscordID,
     key: string,
-    defaultValue: T | null = null,
-  ): Promise<T | null> {
+    fallback: string | null = null,
+  ): Promise<string | null> {
+    const value = await this.findValue(guildId, key);
+    return typeof value === 'string' ? value : fallback;
+  }
+
+  async getBoolean(
+    guildId: DiscordID,
+    key: string,
+    fallback: boolean = false,
+  ): Promise<boolean> {
+    const value = await this.findValue(guildId, key);
+    return this.asBoolean(value) || fallback;
+  }
+
+  async getNumber(
+    guildId: DiscordID,
+    key: string,
+    fallback: number,
+  ): Promise<number> {
+    const value = await this.findValue(guildId, key);
+    return this.asNumber(value, fallback);
+  }
+
+  private async findValue(guildId: DiscordID, key: string): Promise<unknown> {
     const setting = await this.guildSettingsRepository.findOne({
       guild_id: guildId,
       key,
     });
-    if (!setting) {
-      return defaultValue;
-    }
-
-    if (typeof defaultValue === 'boolean') {
-      return this.asBoolean(setting.value) as T;
-    }
-
-    if (typeof defaultValue === 'number') {
-      return this.asNumber(setting.value, defaultValue) as T;
-    }
-
-    return setting.value as T;
+    return setting?.value;
   }
 
   async setSetting<T>(
@@ -67,11 +77,12 @@ export class GuildSettingsService {
   }
 
   /// most used settings
-  async getEventMessageChannel(guildId: DiscordID) {
-    const channelId = await this.getSetting<string>(
+  async getEventMessageChannel(
+    guildId: DiscordID,
+  ): Promise<SendableChannels | null> {
+    const channelId = await this.getString(
       guildId,
       GuildSettings.EventMessageChannel,
-      null,
     );
     if (!channelId) return null;
     const guild = await this.discord.guilds
@@ -81,14 +92,10 @@ export class GuildSettingsService {
 
     const channel = await guild.channels.fetch(channelId).catch(() => null);
     if (!channel?.isSendable()) return null;
-    return channel as SendableChannels;
+    return channel;
   }
   async getActiveRole(guildId: DiscordID) {
-    const roleId = await this.getSetting<string>(
-      guildId,
-      GuildSettings.ActiveRoleId,
-      null,
-    );
+    const roleId = await this.getString(guildId, GuildSettings.ActiveRoleId);
     if (!roleId) return null;
     const guild = await this.discord.guilds
       .fetch(String(guildId))

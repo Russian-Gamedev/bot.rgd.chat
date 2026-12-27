@@ -1,3 +1,8 @@
+import { Type } from 'class-transformer';
+import { IsArray, IsIn, IsOptional, ValidateNested } from 'class-validator';
+
+import { parseDto } from '#lib/utils';
+
 const CRAWLER_USER_AGENT =
   'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)';
 const FETCH_TIMEOUT_MS = 3_000;
@@ -5,19 +10,43 @@ const FX_TWITTER_API_URL = 'https://api.fxtwitter.com/status';
 
 export type EmbedMediaKind = 'video' | 'no-video' | 'unknown';
 
-interface FxTwitterResponse {
-  code?: number;
-  tweet?: {
-    media?: {
-      all?: unknown[];
-      videos?: unknown[];
-    };
-    quote?: {
-      media?: {
-        videos?: unknown[];
-      };
-    };
-  };
+class FxTwitterMedia {
+  @IsOptional()
+  @IsArray()
+  all?: unknown[];
+
+  @IsOptional()
+  @IsArray()
+  videos?: unknown[];
+}
+
+class FxTwitterQuote {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FxTwitterMedia)
+  media?: FxTwitterMedia;
+}
+
+class FxTwitterTweet {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FxTwitterMedia)
+  media?: FxTwitterMedia;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FxTwitterQuote)
+  quote?: FxTwitterQuote;
+}
+
+class FxTwitterResponse {
+  @IsIn([200, 404])
+  code: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FxTwitterTweet)
+  tweet?: FxTwitterTweet;
 }
 
 /**
@@ -59,14 +88,17 @@ async function detectTwitter(url: URL): Promise<EmbedMediaKind> {
   if (response.status === 404 || response.status === 410) return 'no-video';
   if (!response.ok) return 'unknown';
 
-  const payload = (await response
-    .json()
-    .catch(() => null)) as FxTwitterResponse | null;
-  if (payload?.code === 404) return 'no-video';
-  if (payload?.code !== 200 || !payload.tweet) return 'unknown';
+  const payload = parseDto(
+    FxTwitterResponse,
+    await response.json().catch(() => null),
+  );
+  if (!payload) return 'unknown';
+  if (payload.code === 404) return 'no-video';
+  if (!payload.tweet) return 'unknown';
 
-  const ownMedia = payload.tweet.media;
-  const media = ownMedia?.all?.length ? ownMedia : payload.tweet.quote?.media;
+  const media = payload.tweet.media?.all?.length
+    ? payload.tweet.media
+    : payload.tweet.quote?.media;
   return (media?.videos?.length ?? 0) > 0 ? 'video' : 'no-video';
 }
 

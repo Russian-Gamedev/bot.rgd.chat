@@ -44,7 +44,7 @@ export class BirthdayService {
         const guildId = BigInt(guild.id);
         this.logger.log(`Posting birthday greetings for guild ${guildId}`);
 
-        const birthdayRoleId = await this.guildSettings.getSetting<string>(
+        const birthdayRoleId = await this.guildSettings.getString(
           guildId,
           GuildSettings.BirthdayRoleId,
         );

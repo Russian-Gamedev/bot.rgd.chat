@@ -2,10 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { ConfigService } from '@nestjs/config';
 import { Client } from 'discord.js';
 
-import {
-  type AppLifecycleService,
-  type AppStartupContext,
-} from '#common/app-lifecycle.service';
+import { type AppStartupContext } from '#common/app-lifecycle.records';
+import { type AppLifecycleService } from '#common/app-lifecycle.service';
 import { type GitInfo, type GitInfoService } from '#common/git-info.service';
 import { Environment, EnvironmentVariables } from '#config/env';
 

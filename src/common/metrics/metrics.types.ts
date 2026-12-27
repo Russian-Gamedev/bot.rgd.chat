@@ -1,4 +1,8 @@
-import { type GuildMember, PermissionFlagsBits } from 'discord.js';
+import {
+  type APIInteractionGuildMember,
+  type GuildMember,
+  PermissionFlagsBits,
+} from 'discord.js';
 
 export const ROLE_SEGMENTS = [
   'admin',
@@ -12,7 +16,6 @@ export type RoleSegment = (typeof ROLE_SEGMENTS)[number];
 
 export type MetricsStatus = 'success' | 'error' | 'skipped';
 
-const ROLE_SEGMENT_SET = new Set<string>(ROLE_SEGMENTS);
 const MAX_LABEL_LENGTH = 80;
 
 export function normalizeMetricLabel(value: unknown): string {
@@ -30,14 +33,18 @@ export function normalizeMetricLabel(value: unknown): string {
 
 export function normalizeRoleSegment(value: unknown): RoleSegment {
   const normalized = normalizeMetricLabel(value);
-  return ROLE_SEGMENT_SET.has(normalized)
-    ? (normalized as RoleSegment)
-    : 'unknown';
+  for (const segment of ROLE_SEGMENTS) {
+    if (segment === normalized) return segment;
+  }
+  return 'unknown';
 }
 
-export function getRoleSegment(member?: GuildMember | null): RoleSegment {
+export function getRoleSegment(
+  member?: GuildMember | APIInteractionGuildMember | null,
+): RoleSegment {
   if (!member) return 'unknown';
   if (member.user?.bot) return 'bot';
+  if (typeof member.permissions === 'string') return 'unknown';
   if (typeof member.permissions?.has !== 'function') return 'unknown';
   if (member.permissions.has(PermissionFlagsBits.Administrator)) return 'admin';
 

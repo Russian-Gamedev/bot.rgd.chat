@@ -8,3 +8,9 @@ Object.defineProperty(Error.prototype, 'message', {
   writable: true,
   configurable: true,
 });
+
+declare module 'node:http' {
+  interface Server {
+    connectionsCheckingInterval: number;
+  }
+}

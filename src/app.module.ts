@@ -1,4 +1,7 @@
-import { MikroOrmModule } from '@mikro-orm/nestjs';
+import {
+  MikroOrmModule,
+  type MikroOrmModuleSyncOptions,
+} from '@mikro-orm/nestjs';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 
@@ -31,8 +34,6 @@ import { UtilsModule } from '#core/utils/utils.module';
 import { WalletModule } from '#core/wallet/wallet.module';
 
 import { AppController } from './app.controller';
-
-type MikroOrmRootOptions = Record<string, unknown>;
 
 @Module({
   imports: [
@@ -69,13 +70,12 @@ type MikroOrmRootOptions = Record<string, unknown>;
 // biome-ignore lint/complexity/noStaticOnlyClass: dynamic module pattern
 export class AppModule {
   static async register(
-    ormOptions: MikroOrmRootOptions,
+    ormOptions: MikroOrmModuleSyncOptions,
   ): Promise<DynamicModule> {
     const ormModule = await MikroOrmModule.forRoot({
       ...ormOptions,
       autoLoadEntities: true,
-      // biome-ignore lint/suspicious/noExplicitAny: MikroOrmModule.forRoot accepts Options<IDatabaseDriver> but we pass driver-agnostic config
-    } as any);
+    });
 
     return {
       module: AppModule,

@@ -1,10 +1,11 @@
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { IsString } from 'class-validator';
 import { Client } from 'discord.js';
 import { Redis } from 'ioredis';
-
 import { WalletService } from '#core/wallet/wallet.service';
+import { parseDto } from '#lib/utils';
 
 import { NicknameHistoryEntity } from './entities/nickname-history.entity';
 
@@ -12,6 +13,14 @@ export interface NicknameLock {
   nickname: string;
   cost: bigint;
   expiresAt: number;
+}
+
+class NicknameLockData {
+  @IsString()
+  nickname: string;
+
+  @IsString()
+  cost: string;
 }
 
 @Injectable()
@@ -117,11 +126,8 @@ export class NicknameService implements OnModuleInit {
 
   private parseLock(data: string): { nickname: string; cost: bigint } | null {
     try {
-      const lock = JSON.parse(data) as { nickname: unknown; cost: unknown };
-      if (typeof lock.nickname !== 'string' || typeof lock.cost !== 'string') {
-        return null;
-      }
-      return { nickname: lock.nickname, cost: BigInt(lock.cost) };
+      const lock = parseDto(NicknameLockData, JSON.parse(data));
+      return lock ? { nickname: lock.nickname, cost: BigInt(lock.cost) } : null;
     } catch {
       return null;
     }

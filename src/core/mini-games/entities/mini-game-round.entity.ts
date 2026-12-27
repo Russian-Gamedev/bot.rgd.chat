@@ -14,6 +14,10 @@ export enum MiniGame {
   ROULETTE = 'roulette',
 }
 
+export function isMiniGame(value: string): value is MiniGame {
+  return Object.values<string>(MiniGame).includes(value);
+}
+
 @Entity({ tableName: 'mini_game_rounds' })
 @Index({ properties: ['guild_id', 'user_id'] })
 @Index({ properties: ['game'] })

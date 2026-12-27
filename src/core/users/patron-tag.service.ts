@@ -122,7 +122,8 @@ export class PatronTagService {
         throw new Error(`Patron API responded with ${response.status}`);
       }
 
-      return (await response.json()) as SupporterDto[];
+      const data: SupporterDto[] = await response.json();
+      return data;
     }
 
     throw lastError ?? new Error('Patron API request failed');

@@ -1,7 +1,7 @@
 import {
   type AppStartupContext,
   describeStartupReason,
-} from '#common/app-lifecycle.service';
+} from '#common/app-lifecycle.records';
 import { type GitInfo } from '#common/git-info.service';
 import { Colors } from '#config/constants';
 

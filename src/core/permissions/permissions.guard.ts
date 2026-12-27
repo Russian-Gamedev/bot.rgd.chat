@@ -132,9 +132,9 @@ function getPermissionContext(
   request: NodeRequest,
   actor: AuthenticatedActor,
 ): PermissionContext {
-  const params = request.params as Record<string, unknown>;
-  const query = request.query as Record<string, unknown>;
-  const body = (request.body ?? {}) as Record<string, unknown>;
+  const params: Record<string, unknown> = request.params;
+  const query: Record<string, unknown> = request.query;
+  const body: Record<string, unknown> = request.body ?? {};
 
   return {
     guildId: firstString(

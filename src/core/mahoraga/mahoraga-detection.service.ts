@@ -55,10 +55,9 @@ export class MahoragaDetectionService {
       return null;
     }
 
-    const honeypotChannelId = await this.guildSettings.getSetting<string>(
+    const honeypotChannelId = await this.guildSettings.getString(
       guildId,
       GuildSettings.MahoragaHoneypotChannelId,
-      null,
     );
     if (
       settings.honeypotMode !== MahoragaDetectionMode.Off &&
@@ -214,7 +213,7 @@ export class MahoragaDetectionService {
     if (message.webhookId) return true;
     if (!message.guild || !message.guildId) return true;
 
-    const enabled = await this.guildSettings.getSetting<boolean>(
+    const enabled = await this.guildSettings.getBoolean(
       message.guildId,
       GuildSettings.MahoragaEnabled,
       false,
@@ -289,11 +288,7 @@ export class MahoragaDetectionService {
     key: GuildSettings,
     fallback: number,
   ): Promise<number> {
-    const value = await this.guildSettings.getSetting<number>(
-      guildId,
-      key,
-      fallback,
-    );
+    const value = await this.guildSettings.getNumber(guildId, key, fallback);
     if (!value || value < 1) return fallback;
     return value;
   }
@@ -303,11 +298,7 @@ export class MahoragaDetectionService {
     key: GuildSettings,
     fallback: MahoragaDetectionMode,
   ): Promise<MahoragaDetectionMode> {
-    const value = await this.guildSettings.getSetting<string>(
-      guildId,
-      key,
-      fallback,
-    );
+    const value = await this.guildSettings.getString(guildId, key, fallback);
     if (value === MahoragaDetectionMode.Off) return MahoragaDetectionMode.Off;
     if (value === MahoragaDetectionMode.Monitor)
       return MahoragaDetectionMode.Monitor;
@@ -353,10 +344,9 @@ export class MahoragaDetectionService {
     message: Message,
     guildId: string,
   ): Promise<boolean> {
-    const activeRoleId = await this.guildSettings.getSetting<string>(
+    const activeRoleId = await this.guildSettings.getString(
       guildId,
       GuildSettings.ActiveRoleId,
-      null,
     );
     if (!activeRoleId) return false;
 

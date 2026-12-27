@@ -118,7 +118,7 @@ export class AuthService {
       body: params,
     });
 
-    const body = (await response.json()) as DiscordTokenResponse;
+    const body: DiscordTokenResponse = await response.json();
 
     if (!response.ok || !('access_token' in body)) {
       throw new BadRequestException({

@@ -1,4 +1,4 @@
-import { type Server } from 'node:http';
+import type { Server } from 'node:http';
 import {
   ConsoleLogger,
   INestApplication,
@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { type NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
 import { WsAdapter } from '@nestjs/platform-ws';
+
 import { postgresOrmConfig } from '#common/mikro-orm.postgres.config';
 import { EnvironmentVariables } from '#config/env';
 
@@ -94,9 +95,7 @@ async function main() {
   app.useWebSocketAdapter(new WsAdapter(app));
 
   const port = config.get<number>('PORT', 3000);
-  const httpServer = app.getHttpServer() as Server & {
-    connectionsCheckingInterval: number;
-  };
+  const httpServer: Server = app.getHttpServer();
   // Bun 1.5 enforces headersTimeout only on connectionsCheckingInterval ticks
   // (30s by default), so both have to be set explicitly.
   httpServer.headersTimeout = HEADERS_TIMEOUT_MS;

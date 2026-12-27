@@ -4,14 +4,14 @@ import Redis from 'ioredis';
 import {
   APP_LIFECYCLE_LAST_START_KEY,
   APP_LIFECYCLE_LAST_STOP_KEY,
-  AppLifecycleService,
   type AppLifecycleStartRecord,
   type AppLifecycleStopRecord,
   createShutdownLogPayload,
   createStartupLogPayload,
   determineRestartCount,
   determineStartupReason,
-} from './app-lifecycle.service';
+} from './app-lifecycle.records';
+import { AppLifecycleService } from './app-lifecycle.service';
 import { type GitInfoService } from './git-info.service';
 
 function createStartRecord(

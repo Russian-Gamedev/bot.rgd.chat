@@ -4,7 +4,8 @@ export function noop() {
 }
 
 /** Casts an unknown value when runtime validation is handled elsewhere. */
-export function cast<T>(value: unknown) {
+export function cast<T>(value: unknown): T {
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: центральный каст-хелпер проекта
   return value as T;
 }
 

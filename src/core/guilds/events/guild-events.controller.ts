@@ -52,8 +52,12 @@ export class GuildEventsController {
     @Param('event') event: string,
     @Query() params: Record<string, string>,
   ) {
+    const guildEvent = Object.values(GuildEvents).find(
+      (candidate) => candidate === event,
+    );
+    if (!guildEvent) throw new NotFoundException('Event not found.');
     const eventTemplate = await this.guildEventService.getRandom(
-      event as GuildEvents,
+      guildEvent,
       params,
     );
     if (!eventTemplate)

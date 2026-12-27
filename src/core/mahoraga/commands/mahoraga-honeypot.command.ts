@@ -66,10 +66,9 @@ export class MahoragaHoneypotCommand {
 
     const embed = createHoneypotEmbed(count);
 
-    const existingMessageId = await this.guildSettings.getSetting<string>(
+    const existingMessageId = await this.guildSettings.getString(
       guildId,
       GuildSettings.MahoragaHoneypotMessageId,
-      null,
     );
 
     if (existingMessageId) {

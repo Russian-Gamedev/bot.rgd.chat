@@ -3,7 +3,6 @@ import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
 import { Injectable, Logger } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
-
 import {
   assertPositiveInteger,
   formatError,
@@ -110,11 +109,16 @@ export class UserService {
       return [];
     }
 
-    // execute с mode 'all' возвращает массив строк; обобщённый тип в v7
-    // описывает одну строку, поэтому приводим результат вручную.
     // Ранжирование: word_similarity + similarity + бонус за префикс, точное
     // совпадение id всегда первое.
-    const rows = (await this.em.execute(
+    const rows = await this.em.execute<
+      {
+        user_id: string;
+        username: string;
+        nickname: string | null;
+        avatar_url: string;
+      }[]
+    >(
       `select c.user_id, c.username, c.nickname, c.avatar_url
        from (
          select u.user_id, u.username, u.nickname, u.avatar_url
@@ -145,12 +149,7 @@ export class UserService {
        limit ?`,
       [q, q, q, q, q, q, q, q, q, q, limit],
       'all',
-    )) as {
-      user_id: string;
-      username: string;
-      nickname: string | null;
-      avatar_url: string;
-    }[];
+    );
 
     return rows.map(toSearchResultDto);
   }

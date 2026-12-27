@@ -58,11 +58,11 @@ export class DeletePortalAutocompleteInterceptor extends AutocompleteInterceptor
     await Promise.allSettled(
       [...channelIds].map(async (id) => {
         try {
-          const channel = (await this.client.channels.fetch(id, {
+          const channel: Channel | null = await this.client.channels.fetch(id, {
             force: false,
-          })) as Channel | null;
+          });
           if (channel && 'name' in channel) {
-            results.set(id, `#${(channel as { name: string }).name}`);
+            results.set(id, `#${channel.name}`);
           }
         } catch {
           // channel not accessible, use ID fallback

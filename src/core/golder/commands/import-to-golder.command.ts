@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { IsString } from 'class-validator';
 import {
   ActionRowBuilder,
   type Message,
@@ -18,14 +19,21 @@ import {
 import Redis from 'ioredis';
 import type { MessageCommandContext, ModalContext } from 'necord';
 import { Context, Fields, MessageCommand, Modal, TargetMessage } from 'necord';
-
 import { EnvironmentVariables } from '#config/env';
-import { stripTrailingSlash } from '#lib/utils';
+import { parseDto, stripTrailingSlash } from '#lib/utils';
 import { GOLDER_NAME_MAX_LENGTH, parseTagsCsv } from '../golder.constants';
 import { GolderService } from '../golder.service';
 
 const IMPORT_MODAL_ID = 'golder-import';
 const PENDING_TTL_SECONDS = 10 * 60;
+
+class GolderImportTarget {
+  @IsString()
+  channelId: string;
+
+  @IsString()
+  messageId: string;
+}
 
 @Injectable()
 export class ImportToGolderCommand {
@@ -100,10 +108,15 @@ export class ImportToGolderCommand {
       return;
     }
 
-    const { channelId, messageId } = JSON.parse(pending) as {
-      channelId: string;
-      messageId: string;
-    };
+    const target = parseDto(GolderImportTarget, JSON.parse(pending));
+    if (!target) {
+      await interaction.editReply({
+        content:
+          'Время на заполнение истекло — отправьте «Загрузить в Golder» заново.',
+      });
+      return;
+    }
+    const { channelId, messageId } = target;
     const name = fields.getTextInputValue('name').trim();
     const tags = parseTagsCsv(fields.getTextInputValue('tags'));
     this.logger.debug(

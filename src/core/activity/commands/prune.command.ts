@@ -4,6 +4,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ComponentType,
+  DiscordAPIError,
   MessageFlags,
   RESTJSONErrorCodes,
 } from 'discord.js';
@@ -148,10 +149,7 @@ export class PruneCommand {
           }
           kicked++;
         } catch (error) {
-          const code =
-            error instanceof Error &&
-            'code' in error &&
-            (error as { code: number }).code;
+          const code = error instanceof DiscordAPIError ? error.code : null;
           if (code === RESTJSONErrorCodes.UnknownMember) {
             // Member already left — mark them in DB to stay consistent
             try {
