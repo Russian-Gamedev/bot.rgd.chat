@@ -26,6 +26,9 @@
         "noAssignInExpressions": "off",
         "noDoubleEquals": "off",
         "noTemplateCurlyInString": "off"
+      },
+      "nursery": {
+        "noUnsafeTypeAssertion": "warn"
       }
     }
   },
@@ -44,8 +47,13 @@
   },
   "overrides": [
     {
-      "includes": ["*.spec.ts", "*.test.ts"],
-      "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+      "includes": ["**/*.spec.ts", "**/*.test.ts", "tests/**/*.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": { "noConsole": "off" },
+          "nursery": { "noUnsafeTypeAssertion": "off" }
+        }
+      }
     },
     {
       "includes": ["*.css"],
