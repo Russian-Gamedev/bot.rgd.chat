@@ -11,7 +11,7 @@ export const commonOrmConfig = {
   migrations: {
     tableName: 'mikro_orm_migrations',
     transactional: true,
-    disableForeignKeys: true,
+    disableForeignKeys: false,
     allOrNothing: true,
     emit: 'ts' as const,
     snapshotName: 'snapshot',
