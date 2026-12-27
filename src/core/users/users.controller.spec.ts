@@ -235,6 +235,50 @@ describe('UsersController', () => {
     );
   });
 
+  it('rejects lookups that are neither an id nor a valid username', async () => {
+    const userService = createUserService({
+      lookupProfile: mock(async () => createProfile()),
+    });
+    const publicProfileService = createPublicProfileService();
+    const controller = new UsersController(
+      userService,
+      publicProfileService,
+      createProjectsService(),
+    );
+
+    await expect(
+      controller.getById('не фатата', {} as NodeResponse),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      controller.getProjects(
+        '..junk',
+        plainToInstance(ProjectListQueryDto, {}),
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(userService.lookupProfile).not.toHaveBeenCalled();
+    expect(publicProfileService.getPublicProfile).not.toHaveBeenCalled();
+  });
+
+  it('still resolves config-file-shaped usernames through the service', async () => {
+    const publicProfileService = createPublicProfileService({
+      getPublicProfile: mock(async () => {
+        throw new NotFoundException('User profile was not found.');
+      }),
+    });
+    const controller = new UsersController(
+      createUserService(),
+      publicProfileService,
+      createProjectsService(),
+    );
+
+    await expect(
+      controller.getById('env.json', {} as NodeResponse),
+    ).rejects.toThrow(NotFoundException);
+    expect(publicProfileService.getPublicProfile).toHaveBeenCalledWith(
+      'env.json',
+    );
+  });
+
   it('returns profile visibility flags', async () => {
     const expected = { '1': true, '2': false };
     const userService = createUserService({

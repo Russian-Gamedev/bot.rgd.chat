@@ -14,4 +14,10 @@ export class AppController {
   health() {
     return { status: 'ok' };
   }
+
+  @Get('robots.txt')
+  robots(@Res() res: NodeResponse) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('User-agent: *\nDisallow: /\n');
+  }
 }

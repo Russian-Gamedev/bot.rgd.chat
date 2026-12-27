@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -24,6 +25,7 @@ import { UserSearchQueryDto } from './dto/user-search-query.dto';
 import { UserSearchResultDto } from './dto/user-search-result.dto';
 import { PublicProfileService } from './public-profile.service';
 import { UserService } from './users.service';
+import { isValidUserLookup } from './validators/user-lookup.validator';
 
 const AVATAR_EXTENSIONS = new Set(['png', 'webp', 'gif']);
 const MAX_VISIBILITY_IDS = 100;
@@ -73,6 +75,10 @@ export class UsersController {
     @Param('id_or_username') lookup: string,
     @Query() query: ProjectListQueryDto,
   ) {
+    if (!isValidUserLookup(lookup)) {
+      throw new BadRequestException('Invalid user lookup.');
+    }
+
     const profile = await this.userService.lookupProfile(lookup);
     if (!profile?.profilePublic) {
       throw new NotFoundException('User profile was not found.');
@@ -87,6 +93,10 @@ export class UsersController {
 
   @Get(':id')
   async getById(@Param('id') id: string, @Res() res: NodeResponse) {
+    if (!isValidUserLookup(id)) {
+      throw new BadRequestException('Invalid user lookup.');
+    }
+
     const ext = id.split('.').at(-1);
     if (ext && AVATAR_EXTENSIONS.has(ext)) {
       const lookup = id.slice(0, id.length - ext.length - 1);
